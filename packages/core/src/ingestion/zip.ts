@@ -241,6 +241,56 @@ async function dataOffset(
 	return entry.localHeaderOffset + 30 + nameLength + extraLength;
 }
 
+/**
+ * Byte range `[start, end)` of an entry's (compressed) data in the archive.
+ * Lets a caller read the raw data itself and inflate somewhere else (the
+ * mobile app reads on its JS thread and inflates on the worker).
+ */
+export async function zipEntryDataRange(
+	source: ByteSource,
+	entry: ZipEntry,
+): Promise<{ start: number; end: number }> {
+	const start = await dataOffset(source, entry);
+	const end = start + entry.compressedSize;
+	if (end > source.size) {
+		throw new ZipError(`${entry.name} is truncated.`);
+	}
+	return { start, end };
+}
+
+/** Push-style decoder for one entry's data, fed in order. */
+export interface EntryDecoder {
+	/** Decode the next piece; `final` on the last one. Returns output pieces. */
+	push(bytes: Uint8Array, final: boolean): Uint8Array[];
+}
+
+/** A decoder for an entry's compression method (stored or deflate). */
+export function createEntryDecoder(entry: ZipEntry): EntryDecoder {
+	if (entry.encrypted) {
+		throw new ZipError(`${entry.name} is encrypted.`);
+	}
+	if (entry.method === 0) {
+		return { push: (bytes) => (bytes.length > 0 ? [bytes] : []) };
+	}
+	if (entry.method !== 8) {
+		throw new ZipError(
+			`${entry.name} uses an unsupported compression method (${entry.method}).`,
+		);
+	}
+	let pending: Uint8Array[] = [];
+	const inflate = new Inflate((data) => {
+		if (data.length > 0) pending.push(data);
+	});
+	return {
+		push(bytes, final) {
+			inflate.push(bytes, final);
+			const out = pending;
+			pending = [];
+			return out;
+		},
+	};
+}
+
 export interface ReadEntryOptions {
 	/** Compressed bytes read per step. Default 1 MiB. */
 	chunkSize?: number;

@@ -59,18 +59,5 @@ export async function getStorageEstimate(): Promise<StorageEstimateInfo | null> 
 	}
 }
 
-/** Human-readable byte size, e.g. `1.4 MB`. */
-export function formatBytes(bytes: number, fractionDigits = 1): string {
-	if (!Number.isFinite(bytes) || bytes < 0) {
-		return "0 B";
-	}
-	const units = ["B", "KB", "MB", "GB", "TB"];
-	let value = bytes;
-	let unitIndex = 0;
-	while (value >= 1024 && unitIndex < units.length - 1) {
-		value /= 1024;
-		unitIndex += 1;
-	}
-	const digits = unitIndex === 0 ? 0 : fractionDigits;
-	return `${value.toFixed(digits)} ${units[unitIndex]}`;
-}
+/** Lives in core so the app formats sizes the same way. */
+export { formatBytes } from "@musalytics/core/lib/format";

@@ -7,6 +7,7 @@ import {
 	looksLikeHistoryEntry,
 	looksLikePlaylistEntry,
 	scanArrayPrefix,
+	signatureText,
 	tallyVerdicts,
 } from "./detect";
 
@@ -329,6 +330,12 @@ describe("tallyVerdicts", () => {
 });
 
 describe("contentSignature", () => {
+	it("hashes exactly signatureText (the sync path the mobile worker uses)", async () => {
+		expect(await contentSignature(9, "head", "tail", sha1HexNoble)).toBe(
+			await sha1HexNoble(signatureText(9, "head", "tail")),
+		);
+	});
+
 	it("is stable for identical content", async () => {
 		const a = await contentSignature(
 			100,

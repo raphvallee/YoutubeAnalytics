@@ -300,7 +300,7 @@ export function classifyTakeoutText(
 }
 
 /** Bytes hashed from each end of the file. Middle bytes are not read. */
-const SIGNATURE_EDGE_BYTES = 64 * 1024;
+export const SIGNATURE_EDGE_BYTES = 64 * 1024;
 
 /**
  * Content fingerprint of a file: sha1 over its size plus its first and last
@@ -318,13 +318,28 @@ export async function contentSignature(
 	tail: string,
 	sha1Hex: Sha1Hex,
 ): Promise<string> {
+	return sha1Hex(signatureText(size, head, tail));
+}
+
+/**
+ * The exact text {@link contentSignature} hashes. Exposed so a runtime with
+ * only a synchronous SHA-1 (the mobile worker) produces the same signature.
+ */
+export function signatureText(
+	size: number,
+	head: string,
+	tail: string,
+): string {
 	const parts = [`size:${size}`, `head:${head.length}`, `tail:${tail.length}`];
 	// Length-prefix each slice so a shift across the boundary cannot produce
 	// the same concatenation.
-	return sha1Hex(`${parts.join("|")}
+	return `${parts.join("|")}
 ${head}
-${tail}`);
+${tail}`;
 }
+
+/** Bytes of a file's head that {@link classifyTakeoutText} looks at. */
+export const CLASSIFY_HEAD_BYTES = 512 * 1024;
 
 /** Read the head and tail of a file and fingerprint it. */
 export async function signatureOf(

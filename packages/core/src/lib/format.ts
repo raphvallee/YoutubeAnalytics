@@ -15,3 +15,19 @@ export function formatDateTime(ts: number): string {
 	const pad = (n: number) => String(n).padStart(2, "0");
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+/** Human-readable byte size, e.g. `1.4 MB`. */
+export function formatBytes(bytes: number, fractionDigits = 1): string {
+	if (!Number.isFinite(bytes) || bytes < 0) {
+		return "0 B";
+	}
+	const units = ["B", "KB", "MB", "GB", "TB"];
+	let value = bytes;
+	let unitIndex = 0;
+	while (value >= 1024 && unitIndex < units.length - 1) {
+		value /= 1024;
+		unitIndex += 1;
+	}
+	const digits = unitIndex === 0 ? 0 : fractionDigits;
+	return `${value.toFixed(digits)} ${units[unitIndex]}`;
+}

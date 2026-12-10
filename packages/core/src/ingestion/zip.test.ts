@@ -3,12 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { ByteSource } from "../ports";
 import { decodeUtf8, encodeUtf8 } from "../text/utf8";
 import {
+	createEntryDecoder,
 	listZipEntries,
 	readZipEntry,
 	readZipEntryBytes,
 	takeoutEntries,
 	takeoutEntryRole,
 	ZipError,
+	zipEntryDataRange,
 } from "./zip";
 
 /** In-memory ByteSource that records how many bytes were read. */
@@ -240,6 +242,32 @@ describe("zip reader", () => {
 		expect(
 			takeoutEntryRole("Takeout/YouTube/subscriptions/subscriptions.csv"),
 		).toBeNull();
+	});
+
+	it("decodes an entry fed in pieces from its data range", async () => {
+		const big = encodeUtf8("watch ".repeat(40_000));
+		const bytes = zipSync({
+			"Takeout/a/watch-history.json": big,
+			"Takeout/a/stored.json": [HISTORY, { level: 0 }],
+		});
+		const { source } = memorySource(bytes);
+		for (const entry of await listZipEntries(source)) {
+			const { start, end } = await zipEntryDataRange(source, entry);
+			expect(end - start).toBe(entry.compressedSize);
+			const decoder = createEntryDecoder(entry);
+			const out: Uint8Array[] = [];
+			for (let at = start; at < end; at += 1000) {
+				const piece = await source.read(at, Math.min(1000, end - at));
+				out.push(...decoder.push(piece, at + 1000 >= end));
+			}
+			const joined = new Uint8Array(out.reduce((n, p) => n + p.length, 0));
+			let n = 0;
+			for (const p of out) {
+				joined.set(p, n);
+				n += p.length;
+			}
+			expect(joined).toEqual(entry.method === 0 ? HISTORY : big);
+		}
 	});
 
 	it("rejects files that are not zips", async () => {
