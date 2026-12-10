@@ -14,7 +14,11 @@ export type ListRowProps = {
 	share?: number;
 	trailing?: ReactNode;
 	onPress?: () => void;
+	/** Long-press, e.g. a context menu (§6.2). */
+	onLongPress?: () => void;
 	last?: boolean;
+	accessibilityLabel?: string;
+	testID?: string;
 };
 
 /** Leaderboard / settings row: name, plays, secondary line (§3.4). */
@@ -26,13 +30,19 @@ export function ListRow({
 	share,
 	trailing,
 	onPress,
+	onLongPress,
 	last = false,
+	accessibilityLabel,
+	testID,
 }: ListRowProps) {
 	return (
 		<Pressable
 			onPress={onPress}
-			disabled={!onPress}
+			onLongPress={onLongPress}
+			disabled={!onPress && !onLongPress}
 			accessibilityRole={onPress ? "button" : undefined}
+			accessibilityLabel={accessibilityLabel}
+			testID={testID}
 			style={({ pressed }) => [
 				styles.row,
 				!last && styles.divider,

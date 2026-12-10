@@ -105,7 +105,15 @@
 					}
 				}
 			],
-			"expo-sqlite"
+			"expo-sqlite",
+			[
+				"expo-media-library",
+				{
+					"photosPermission": "Allow $(PRODUCT_NAME) to save chart images to your photos.",
+					"savePhotosPermission": "Allow $(PRODUCT_NAME) to save chart images to your photos.",
+					"granularPermissions": ["photo"]
+				}
+			]
 		],
 		"experiments": {
 			"typedRoutes": true,

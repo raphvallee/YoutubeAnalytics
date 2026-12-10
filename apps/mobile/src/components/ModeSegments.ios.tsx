@@ -1,0 +1,32 @@
+/** iOS side of `ModeSegments`: a SwiftUI segmented picker (`UISegmentedControl`). */
+
+import { Host, Picker, Text } from "@expo/ui/swift-ui";
+import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import type { ModeSegmentsProps } from "./ModeSegments";
+
+export type { ModeSegmentsProps } from "./ModeSegments";
+
+export function ModeSegments<T extends string>({
+	value,
+	options,
+	onChange,
+}: ModeSegmentsProps<T>) {
+	return (
+		<Host matchContents colorScheme="dark">
+			<Picker
+				selection={value}
+				onSelectionChange={(v) => onChange(v as T)}
+				modifiers={[
+					pickerStyle("segmented"),
+					frame({ width: 72 * options.length }),
+				]}
+			>
+				{options.map((o) => (
+					<Text key={o.value} modifiers={[tag(o.value)]}>
+						{o.label}
+					</Text>
+				))}
+			</Picker>
+		</Host>
+	);
+}

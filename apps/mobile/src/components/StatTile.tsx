@@ -42,6 +42,6 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.md,
 		paddingVertical: space.sm + 2,
 		gap: space.xs,
-		justifyContent: "space-between",
+		justifyContent: "flex-start",
 	},
 });
