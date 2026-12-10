@@ -7,7 +7,14 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!apps/web/public", "!**/*.css"]
+		"includes": [
+			"**",
+			"!apps/web/public",
+			"!**/*.css",
+			"!apps/mobile/ios",
+			"!apps/mobile/android",
+			"!**/.expo"
+		]
 	},
 	"formatter": {
 		"enabled": true,
