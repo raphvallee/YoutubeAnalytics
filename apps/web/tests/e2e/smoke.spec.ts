@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
+import { BASE } from "../../site.ts";
 
 const FIXTURE = fileURLToPath(
 	new URL(
@@ -104,7 +105,7 @@ function sameNamedExports(): string[] {
 test("import fixture, then music + video pages render data", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, FIXTURE);
 
 	const metaPanel = page.getByText("Imported dataset");
@@ -112,7 +113,7 @@ test("import fixture, then music + video pages render data", async ({
 	await expect(page.getByText("Total streams")).toBeVisible();
 
 	// Music: leaderboard has at least one artist row (fixture has 4 attributed artists)
-	await page.goto("/YoutubeAnalytics/music");
+	await page.goto(`${BASE}music`);
 	await expect(
 		page.getByRole("heading", { name: "Favorite artists" }),
 	).toBeVisible();
@@ -123,7 +124,7 @@ test("import fixture, then music + video pages render data", async ({
 	await expect(page.getByText("Taste over time")).toBeVisible();
 
 	// Video: channel leaderboard non-empty (fixture has 4 youtube rows)
-	await page.goto("/YoutubeAnalytics/video");
+	await page.goto(`${BASE}video`);
 	await expect(
 		page.getByRole("heading", { name: "Top channels" }),
 	).toBeVisible();
@@ -152,13 +153,13 @@ test("the page never scrolls sideways; an oversized chart scrolls itself", async
 	// ended up ~5700px wide and scrolled sideways forever. Wide content now
 	// scrolls inside its own card.
 	await page.setViewportSize({ width: 1280, height: 720 });
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, WIDE_SPAN);
 	await expect(page.getByText("Imported dataset")).toBeVisible({
 		timeout: 15_000,
 	});
 
-	await page.goto("/YoutubeAnalytics/video");
+	await page.goto(`${BASE}video`);
 	// Wait for the calendar itself, not the card title: the card shell renders
 	// while the numbers are still computing, so the title is visible during the
 	// skeleton phase but the chart is not there yet.
@@ -200,7 +201,7 @@ test("the page never scrolls sideways; an oversized chart scrolls itself", async
 test("the watch-time calendar follows the selected period", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	// Both fixtures, so the dataset straddles 2025 and 2026 and the per-year
 	// totals below have something to reconcile against.
 	await importFiles(page, [FIXTURE, SECOND_EXPORT]);
@@ -208,7 +209,7 @@ test("the watch-time calendar follows the selected period", async ({
 		timeout: 15_000,
 	});
 
-	await page.goto("/YoutubeAnalytics/video");
+	await page.goto(`${BASE}video`);
 	const card = page.locator('section[aria-label="Watch-time calendar"]');
 	const calendar = card.getByRole("img", { name: /^Watch-time calendar:/ });
 	await expect(calendar).toBeVisible();
@@ -309,7 +310,7 @@ test("navigation remains usable while analytics are pending", async ({
 			}
 		};
 	});
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, FIXTURE);
 	await expect(page.getByText("Imported dataset")).toBeVisible({
 		timeout: 15_000,
@@ -365,7 +366,7 @@ test("navigation remains usable while analytics are pending", async ({
  */
 async function seedDataset(page: Page, rows: number): Promise<void> {
 	// The app must have opened the DB before its stores exist to write into.
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await expect(page.getByText("Browser storage")).toBeVisible();
 
 	await page.evaluate(async (count) => {
@@ -593,7 +594,7 @@ test("changing the time filter never blanks the page", async ({ page }) => {
 test("a playlist export in the same drop is routed to likes", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, [FIXTURE, LIKED_CSV]);
 
 	await expect(page.getByText("Imported dataset")).toBeVisible({
@@ -605,20 +606,20 @@ test("a playlist export in the same drop is routed to likes", async ({
 });
 
 test("empty state shows the import pointer", async ({ page }) => {
-	await page.goto("/YoutubeAnalytics/music");
+	await page.goto(`${BASE}music`);
 	await expect(page.getByText(/No data imported yet/)).toBeVisible();
 });
 
 test("the repo link stays in view on a page taller than the viewport", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, FIXTURE);
 	await expect(page.getByText("Imported dataset")).toBeVisible({
 		timeout: 15_000,
 	});
 
-	await page.goto("/YoutubeAnalytics/music");
+	await page.goto(`${BASE}music`);
 	await expect(
 		page.getByRole("heading", { name: "Favorite artists" }),
 	).toBeVisible();
@@ -636,13 +637,13 @@ test("world map renders with origins lookups disabled", async ({ page }) => {
 	await page.addInitScript(() => {
 		localStorage.setItem("origin-lookup-optin", "0");
 	});
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, FIXTURE);
 	await expect(page.getByText("Imported dataset")).toBeVisible({
 		timeout: 15_000,
 	});
 
-	await page.goto("/YoutubeAnalytics/map");
+	await page.goto(`${BASE}map`);
 	await expect(page.getByRole("heading", { name: "World map" })).toBeVisible();
 	await expect(
 		page.getByRole("img", { name: /World map with a point/ }),
@@ -652,7 +653,7 @@ test("world map renders with origins lookups disabled", async ({ page }) => {
 });
 
 test("separate drops accumulate into one batch", async ({ page }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 
 	// One export per drop, which is what the user actually has to do: each
 	// Takeout part is named watch-history.json, so the files live apart.
@@ -679,7 +680,7 @@ test("same-named exports are numbered by their position in the batch", async ({
 	page,
 }) => {
 	const [first, second, third] = sameNamedExports() as [string, string, string];
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 
 	// Three different files, all called watch-history.json, one per drop.
 	await stageFiles(page, first);
@@ -707,7 +708,7 @@ test("same-named exports are numbered by their position in the batch", async ({
 });
 
 test("identical bytes are collapsed instead of numbered", async ({ page }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	// Same fixture twice: different folders so the browser hands us two File
 	// objects, identical bytes.
 	const copy = join(tmpdir(), "yt-analytics-dup-watch-history.json");
@@ -738,7 +739,7 @@ test("identical bytes are collapsed instead of numbered", async ({ page }) => {
 });
 
 test("a staged file can be pulled back out of the batch", async ({ page }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 
 	await stageFiles(page, FIXTURE);
 	await stageFiles(page, SEARCH_HISTORY);
@@ -759,7 +760,7 @@ test("a staged file can be pulled back out of the batch", async ({ page }) => {
 test("a Takeout folder can be dropped whole: history imports, search history skips", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	// Both files are named the same in real exports, and the file picker
 	// cannot multi-select across folders - so this is the actual situation.
 	await page.setInputFiles('input[type="file"]', [FIXTURE, SEARCH_HISTORY]);
@@ -792,7 +793,7 @@ function totalStreams(page: Page) {
 test("add mode keeps the earlier export; replace mode discards it", async ({
 	page,
 }) => {
-	await page.goto("/YoutubeAnalytics/import");
+	await page.goto(`${BASE}import`);
 	await importFiles(page, FIXTURE);
 	// 12 fixture rows: 1 search row and 1 broken-time row dropped, 1 duplicate.
 	await expect(totalStreams(page)).toHaveText("9");

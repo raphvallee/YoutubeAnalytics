@@ -30,7 +30,7 @@ bun run preview        # serve apps/web/dist/ locally
 
 ## Critical constraints
 
-- **Base path rule**: every URL is basename-relative. Vite `base: '/YoutubeAnalytics/'` in `apps/web/vite.config.ts` and `<BrowserRouter basename={import.meta.env.BASE_URL}>` in `apps/web/src/main.tsx` must stay in sync. Never hardcode absolute paths (`/music`, `/favicon.svg`) - they 404 on Pages.
+- **Base path rule**: every URL is basename-relative. `BASE = '/YoutubeAnalytics/'` in `apps/web/site.ts` (read by `apps/web/vite.config.ts` and the Playwright smoke test; flip it to `/Musalytics/` only together with the GitHub repo rename) and `<BrowserRouter basename={import.meta.env.BASE_URL}>` in `apps/web/src/main.tsx` must stay in sync. Never hardcode absolute paths (`/music`, `/favicon.svg`) - they 404 on Pages.
 - **`watch-history.json` in the repo root is real personal data** - gitignored, never commit it or any fixture derived from a full real file without asking. Test fixtures should be small grep-selected slices.
 - **Biome excludes `apps/web/public/` and `*.css`** - its CSS parser rejects Tailwind v4 at-rules (`@custom-variant`, `@theme inline`, `@apply`). Do not remove these exclusions.
 - **`packages/core` is pure TS: no DOM, no React Native** (its tsconfig has no DOM lib; `src/env.d.ts` lists the only globals allowed). Platform APIs go through the ports in `packages/core/src/ports.ts` (SHA-1, ByteSource, abortError, Prefs, newId); web adapters live in `apps/web/src/lib/ports.ts`.

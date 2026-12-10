@@ -1,8 +1,8 @@
-# YouTube / YouTube Music Analytics
+# Musalytics
 
 Local-first analytics dashboard for your Google Takeout YouTube & YouTube Music watch history. Everything runs in your browser - no data leaves your machine (with one opt-in exception documented below).
 
-> **Live demo:** <https://raphvallee.github.io/YoutubeAnalytics/>
+> **Live demo:** <https://raphvallee.github.io/YoutubeAnalytics/> (moves to `/Musalytics/` when the repository is renamed)
 
 ---
 
@@ -78,7 +78,7 @@ CI gates every PR with lint, types, unit tests, and e2e (`.github/workflows/ci.y
 - **Ingestion:** Web Worker classifies each file by content, parses + normalizes it, dedupes by `sha1(time + videoId)`, and commits the whole run to Dexie in one transaction (replace or additive upsert)
 - **Analytics:** pure O(n) functions run in a dedicated Web Worker so the UI thread never blocks; the client caches results keyed by request + dataset generation - no query engine, no WASM
 - **UI:** shadcn/ui (Base UI) + Tailwind CSS v4, dark-first; charts via Recharts; the world map renders with d3-geo over world-atlas TopoJSON; state via Zustand
-- **Hosting:** GitHub Pages (static build from `apps/web`, `base: '/YoutubeAnalytics/'`)
+- **Hosting:** GitHub Pages (static build from `apps/web`, base path `/YoutubeAnalytics/` set once in `apps/web/site.ts`)
 
 See [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) for the full design doc with locked decisions, data schema, and phased roadmap.
 

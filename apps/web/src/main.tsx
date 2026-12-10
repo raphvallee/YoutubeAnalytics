@@ -11,7 +11,7 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
 	<StrictMode>
-		{/* import.meta.env.BASE_URL === "/YoutubeAnalytics/" via vite.config.ts base option */}
+		{/* import.meta.env.BASE_URL === BASE from site.ts, via the vite.config.ts base option */}
 		<BrowserRouter basename={import.meta.env.BASE_URL}>
 			<App />
 		</BrowserRouter>

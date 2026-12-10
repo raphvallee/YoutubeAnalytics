@@ -62,7 +62,7 @@ export default function App() {
 				className="sticky top-0 flex h-screen w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r p-4"
 			>
 				<span className="mb-4 text-sm font-semibold tracking-tight">
-					YT Analytics
+					Musalytics
 				</span>
 				{NAV_ITEMS.map((item) => (
 					<NavLink
