@@ -1,6 +1,7 @@
 // Bucket boundaries are local-time: pin the zone before any Date work.
-(globalThis as { process: { env: Record<string, string> } }).process.env.TZ =
-	"UTC";
+(
+	globalThis as unknown as { process: { env: Record<string, string> } }
+).process.env.TZ = "UTC";
 
 import { describe, expect, it } from "vitest";
 import { answerAnalytics } from "../analytics/dispatch";
