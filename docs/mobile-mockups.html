@@ -366,7 +366,7 @@ html.standalone body{margin:0;padding:40px 16px 72px;font-family:var(--font-sans
 
 <section class="page" id="settings">
   <h2>Settings</h2>
-  <p class="desc">New on mobile: the origin lookup, storage and GitHub link from the website's Import page, plus privacy options that only make sense on a phone.</p>
+  <p class="desc">New on mobile: the origin lookup, storage and GitHub link from the website's Import page, plus privacy options that only make sense on a phone. Both network features are on by default and each has its own switch.</p>
   <div class="pair">
     <figure class="device ios"><div class="frame"><div class="screen" data-s="settings-ios"></div></div><figcaption>iOS 26</figcaption></figure>
     <figure class="device and"><div class="frame"><div class="screen" data-s="settings-and"></div></div><figcaption>Android 16</figcaption></figure>
@@ -422,7 +422,7 @@ const KEYS = {
   },
   videos: {
     rows: [
-      { n: 1, role: 'Range', both: 'Presets count back from the last day in the export, Sep 5, 2026, not from today. A Takeout file never updates, so 365 days would otherwise show less and less.' },
+      { n: 1, role: 'Range', both: 'Presets count back from today, exactly as on the website. Importing fills the holes in your history, so a range shows the whole picture. A range with no plays says when the data ends.' },
       { n: 2, role: 'Scrolling', ios: 'The large title folds into the bar and content fades out under it. The range pills stay pinned below.', and: 'The top app bar shrinks to its small size and fills in. The range chips stay pinned below.' },
       { n: 3, role: 'Calendar', both: 'Scrolls sideways with the newest month in view. Tap a day to see its count; the website shows it on hover.' },
     ],
@@ -431,7 +431,8 @@ const KEYS = {
   map: {
     rows: [
       { n: 1, role: 'Map', both: "Pinch, pan and double-tap. One reset button replaces the website's zoom buttons. Tap a place for its card; the website uses hover." },
-      { n: 2, role: 'Origin lookup', ios: 'Runs while the app is open. On iOS 26 it can keep going in the background when the system grants time, and it always resumes from the cache.', and: 'Keeps running after you leave the app, as a foreground service with a progress notification.' },
+      { n: 2, role: 'Origin lookup', both: 'On by default, because the map is a core feature: it starts on the first map open, after a one-time sheet that says what is sent (artist names to MusicBrainz, place names to Open-Meteo) and where to turn it off. When it is turned off in Settings, the map and the origins list show an Enable artist origin lookup button instead.' },
+      { n: 2, role: 'Running in the background', ios: 'Runs while the app is open. On iOS 26 it can keep going in the background when the system grants time, and it always resumes from the cache.', and: 'Keeps running after you leave the app, as a foreground service with a progress notification.' },
       { n: 3, role: 'Map style', ios: 'Native segmented control.', and: 'Material segmented buttons.' },
     ],
   },
@@ -444,9 +445,10 @@ const KEYS = {
   },
   settings: {
     rows: [
-      { n: 1, role: 'Artist origins', ios: 'Grouped list. Switches use the brand blue.', and: 'Material preferences. Switches use a light tone of the brand blue.' },
+      { n: 1, role: 'Artist origins', ios: 'Grouped list, on by default. Switches use the brand blue.', and: 'Material preferences, on by default. Switches use a light tone of the brand blue.' },
       { n: 2, role: 'Privacy', ios: 'Face ID when the app opens, and content hidden in the app switcher.', and: 'Biometric unlock. Hiding the app in recents also blocks screenshots, so it is off by default.' },
       { n: 3, role: 'Storage', ios: "App size and an iCloud backup switch replace the website's browser storage card, since apps are never evicted.", and: 'Library files stay out of Auto Backup (25 MB limit). Export library moves them to another device instead.' },
+      { n: 4, role: 'Updates', both: 'Check for updates is on by default: the app reads a small version file from the website, at most once a day, and sends nothing else. A newer version shows a banner you can dismiss; a version too old to read the library safely is blocked until it updates. Turning the switch off stops the check, and with it the block.' },
     ],
   },
   home: {
@@ -834,14 +836,14 @@ function settingsBody(p) {
       + '<div class="cell">Status<span class="val">1,204 / 3,255, running</span></div>'
       + '<div class="cell">Last updated<span class="val">2026-12-08 21:14</span></div>'
       + '<div class="cell link">Clear cache</div></div>'
-      + '<div class="grp-f">Looks up where artists are from via musicbrainz.org and geocoding-api.open-meteo.com, one request per second. Only artist names are sent.</div>'
+      + '<div class="grp-f">On by default, the map needs it. Looks up where artists are from via musicbrainz.org and geocoding-api.open-meteo.com, one request per second. Only artist and place names are sent.</div>'
       + `<div class="grp-h">Privacy</div><div class="grp"${pinAttr(2)}><div class="cell">Require Face ID<span class="sw"></span></div><div class="cell">Hide content in app switcher<span class="sw"></span></div></div>`
       + `<div class="grp-h">Storage</div><div class="grp"${pinAttr(3)}><div class="cell">App data<span class="val">41.2 MB</span></div><div class="cell">Include in iCloud backup<span class="sw"></span></div><div class="cell">Export library<span class="val">${ico('shareI', 14, '#8e8e93', 1.9)}</span></div><div class="cell">Import library<span class="val">${ico('chevR', 12, '#6b6b6b', 2.2)}</span></div></div>`
-      + '<div class="grp-h">About</div><div class="grp"><div class="cell">Version<span class="val">1.0 (42)</span></div><div class="cell link">Source code on GitHub</div></div></div>';
+      + `<div class="grp-h">About</div><div class="grp"${pinAttr(4)}><div class="cell">Version<span class="val">1.0 (42), up to date</span></div><div class="cell">Check for updates<span class="sw"></span></div><div class="cell link">Source code on GitHub</div></div></div>`;
   }
   return andHeader({ title: 'Settings', nav: true })
     + `<div${pinAttr(1)}><div class="pref-h">Artist origins</div>`
-    + '<div class="pref"><div><div class="t">Resolve artist origins automatically</div><div class="s">MusicBrainz and Open-Meteo, one request per second. Only artist names are sent.</div></div><span class="m3sw"></span></div>'
+    + '<div class="pref"><div><div class="t">Resolve artist origins automatically</div><div class="s">On by default, the map needs it. MusicBrainz and Open-Meteo, one request per second. Only artist and place names are sent.</div></div><span class="m3sw"></span></div>'
     + '<div class="pref"><div><div class="t">Status</div><div class="s">1,204 of 3,255, running in the background</div></div></div>'
     + '<div class="pref"><div><div class="t">Clear cache</div><div class="s">Last updated 2026-12-08 21:14</div></div></div></div>'
     + `<div class="pdiv"></div><div${pinAttr(2)}><div class="pref-h">Privacy</div>`
@@ -850,8 +852,9 @@ function settingsBody(p) {
     + `<div class="pdiv"></div><div${pinAttr(3)}><div class="pref-h">Storage</div>`
     + '<div class="pref"><div><div class="t">App data</div><div class="s">41.2 MB. Library files are not in Auto Backup.</div></div></div>'
     + '<div class="pref"><div><div class="t">Export library</div><div class="s">One file you can import on another phone or on the website</div></div></div></div>'
-    + '<div class="pdiv"></div><div class="pref-h">About</div>'
-    + '<div class="pref"><div><div class="t">Version 1.0 (42)</div><div class="s">Source code on GitHub</div></div></div>';
+    + `<div class="pdiv"></div><div${pinAttr(4)}><div class="pref-h">About</div>`
+    + '<div class="pref"><div><div class="t">Check for updates</div><div class="s">Version 1.0 (42), up to date</div></div><span class="m3sw"></span></div>'
+    + '<div class="pref"><div><div class="t">Source code on GitHub</div></div></div></div>';
 }
 
 const OTD = '<div class="wline"><span>2025 · Khruangbin - Texas Sun</span><span>6 plays</span></div><div class="wline"><span>2025 · Frank Ocean - Nikes</span><span>3 plays</span></div><div class="wline"><span>2024 · Arctic Monkeys - 505</span><span>4 plays</span></div>';
@@ -864,7 +867,7 @@ function homeIOS() {
   const apps = `<div class="apps"><div class="app">${tile('linear-gradient(135deg,#f5a623,#e94e77 50%,#6a5acd)', 'photos')}<span>Photos</span></div><div class="app">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'folder')}<span>Files</span></div><div class="app">${tile('linear-gradient(180deg,#3a3a3c,#1c1c1e)', 'camera', '#e5e5e5')}<span>Camera</span></div><div class="app" style="opacity:0">x</div></div>`;
   const dock = `<div class="dock"><div class="app">${tile('linear-gradient(180deg,#5bd96b,#29b84a)', 'phone')}</div><div class="app">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'compass')}</div><div class="app">${tile('linear-gradient(180deg,#5bd96b,#29b84a)', 'bubble')}</div><div class="app">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'mail')}</div></div>`;
   const qa = `<div class="qa"${pinAttr(2)} style="right:16px;top:448px"><div class="it">Import Takeout${ico('tray', 16, '#fafafa')}</div><div class="it">On this day${ico('cal', 16, '#fafafa')}</div><div class="it">World Map${ico('globe', 16, '#fafafa')}</div><div class="sep"></div><div class="it">Edit Home Screen${ico('dots', 16, '#fafafa')}</div><div class="it red">Remove App${ico('x', 16, '#ff6467')}</div></div>`;
-  const focus = `<div class="focusapp" style="right:16px;top:368px"><div class="app"><div class="ic" style="box-shadow:0 10px 24px rgba(0,0,0,.5)">${appIcon(56, 14)}</div><span>YT Analytics</span></div></div>`;
+  const focus = `<div class="focusapp" style="right:16px;top:368px"><div class="app"><div class="ic" style="box-shadow:0 10px 24px rgba(0,0,0,.5)">${appIcon(56, 14)}</div><span>Musalytics</span></div></div>`;
   return `<div class="wall ios"></div>${iosStatus()}<div class="hs">${otd}<div class="wrow">${top}${cal}</div>${apps}</div>${dock}<div class="dimall"></div>${qa}${focus}<div class="home"></div>`;
 }
 
@@ -873,7 +876,7 @@ function homeAnd() {
   const top = `<div class="awdg"><div class="wk">Top artists, 2026</div><div style="margin-top:9px;display:flex;flex-direction:column;gap:7px">${ARTISTS.slice(0, 4).map((a, i) => `<div style="display:grid;grid-template-columns:86px 1fr 34px;align-items:center;gap:6px;font-size:10px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.name}</span><span style="height:6px;border-radius:3px;background:${S[i]};width:${Math.round(a.v / 1284 * 100)}%"></span><span style="text-align:right;font-family:var(--gm);color:#a1a1a1">${fmt(a.v)}</span></div>`).join('')}</div><div class="wfoot">Data until Sep 5, 2026</div></div>`;
   const apps = `<div class="aapps"><div class="aapp">${tile('#2f3b52', 'mail', '#a8c7fa', 22)}<span>Gmail</span></div><div class="aapp">${tile('#33402f', 'photos', '#c5e1a5', 22)}<span>Photos</span></div><div class="aapp">${tile('#3b3245', 'camera', '#e1bee7', 22)}<span>Camera</span></div><div class="aapp" style="opacity:0">x</div></div>`;
   const sc = `<div class="shortcuts"${pinAttr(2)} style="right:14px;top:475px"><div class="it"><span class="ci">${ico('tray', 15, '#e5e5e5')}</span>Import Takeout</div><div class="it"><span class="ci">${ico('cal', 15, '#e5e5e5')}</span>On this day</div><div class="it"><span class="ci">${ico('globe', 15, '#e5e5e5')}</span>World Map</div><div class="info">${ico('info', 16, '#c4c4c4')}App info</div></div>`;
-  const focus = `<div class="focusapp" style="right:20px;top:401px"><div class="aapp"><div class="ic" style="border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.5)">${appIcon(50, 16)}</div><span>YT Analytics</span></div></div>`;
+  const focus = `<div class="focusapp" style="right:20px;top:401px"><div class="aapp"><div class="ic" style="border-radius:16px;box-shadow:0 10px 24px rgba(0,0,0,.5)">${appIcon(50, 16)}</div><span>Musalytics</span></div></div>`;
   return `<div class="wall and"></div>${andStatus()}<div class="glance">Wed, Dec 9</div><div class="ahs">${otd}${top}${apps}</div><div class="asearch">${ico('search', 16, '#c7c7c7')}<span style="flex:1">Search</span>${ico('mic', 16, '#c7c7c7')}</div><div class="dimall"></div>${sc}${focus}<div class="handle"></div>`;
 }
 
@@ -881,7 +884,7 @@ function shareIOS() {
   const files = `<div class="navbtns left"><span class="gcap one">${ico('chevL', 18, '#f5f5f5', 2.2)}</span></div><div class="navbtns"><span class="gcap one">${ico('dots', 18, '#f5f5f5')}</span></div><div class="lt indent"><h1 style="font-family:var(--sf)">Downloads</h1></div><div class="srch">${ico('search', 14, '#8e8e93')}Search</div>`
     + `<div class="flist">${[['takeout-20261205T094512Z-001.zip', '412 MB, today at 09:47', 'zip'], ['takeout-20260905T221030Z-001.zip', '388 MB, Sep 5', 'zip'], ['Liked music.csv', '84 KB, Sep 5', 'doc'], ['boarding-pass.pdf', '220 KB, Aug 30', 'doc']].map(([n, s, i]) => `<div class="frow"><span class="ic">${ico(i, 18, '#a1a1a1', 1.7)}</span><div><b>${n}</b><span>${s}</span></div></div>`).join('')}</div>`;
   const sheet = `<div class="ssheet" style="top:300px"><div class="ssh"><span class="fi">${ico('zip', 22, '#d1d1d6', 1.6)}</span><div class="tx"><b>takeout-20261205T094512Z-001.zip</b><span>ZIP archive, 412 MB</span></div><span class="gcap one" style="width:30px;height:30px">${ico('x', 13, '#f5f5f5', 2.3)}</span></div>`
-    + `<div class="srow"><div class="sapp">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'airdrop')}<span>AirDrop</span></div><div class="sapp">${tile('linear-gradient(180deg,#5bd96b,#29b84a)', 'bubble')}<span>Messages</span></div><div class="sapp">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'mail')}<span>Mail</span></div><div class="sapp hl"${pinAttr(1)}><div class="ic">${appIcon(52, 13)}</div><span>YT Analytics</span></div><div class="sapp">${tile('#f2f2f7', 'drive', '#1a73e8')}<span>Drive</span></div></div>`
+    + `<div class="srow"><div class="sapp">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'airdrop')}<span>AirDrop</span></div><div class="sapp">${tile('linear-gradient(180deg,#5bd96b,#29b84a)', 'bubble')}<span>Messages</span></div><div class="sapp">${tile('linear-gradient(180deg,#5ab3ff,#1f6fe5)', 'mail')}<span>Mail</span></div><div class="sapp hl"${pinAttr(1)}><div class="ic">${appIcon(52, 13)}</div><span>Musalytics</span></div><div class="sapp">${tile('#f2f2f7', 'drive', '#1a73e8')}<span>Drive</span></div></div>`
     + `<div class="sacts"><div class="it">Copy${ico('copy', 16, '#fafafa')}</div><div class="it">Save to Files${ico('folder', 16, '#fafafa')}</div><div class="it">Add Tags${ico('tag', 16, '#fafafa')}</div></div></div>`;
   return `${iosStatus()}<div class="under" style="filter:brightness(.55)">${files}</div>${sheet}<div class="home"></div>`;
 }
@@ -889,12 +892,12 @@ function shareIOS() {
 function shareAnd() {
   const under = andHeader({ title: 'Downloads', acts: [{ icon: 'search' }, { icon: 'vdots' }], nav: true })
     + `<div class="flist">${[['takeout-20261205T094512Z-001.zip', '412 MB, 9:47 AM', 'zip'], ['takeout-20260905T221030Z-001.zip', '388 MB, Sep 5', 'zip'], ['Liked music.csv', '84 KB, Sep 5', 'doc']].map(([n, s, i]) => `<div class="frow"><span class="ic">${ico(i, 18, '#a1a1a1', 1.7)}</span><div><b>${n}</b><span>${s}</span></div></div>`).join('')}</div>`;
-  const hu = `<div class="hu"${pinAttr(2)}><div class="top">${appIcon(14, 4)}<span>YT Analytics, now</span></div><div class="t">Looking up artist origins</div><div class="s">1,204 of 3,255 artists, about 34 min left</div>`
+  const hu = `<div class="hu"${pinAttr(2)}><div class="top">${appIcon(14, 4)}<span>Musalytics, now</span></div><div class="t">Looking up artist origins</div><div class="s">1,204 of 3,255 artists, about 34 min left</div>`
     + `<div class="pstyle">${Array.from({ length: 8 }, (_, i) => `<i class="${i < 3 ? 'done' : ''}"></i>`).join('')}<span class="dot" style="left:37%"></span></div>`
     + '<div class="acts"><span>Pause</span><span>Stop</span></div></div>';
   const sheet = `<div class="asheet" style="top:356px"><div class="grab"></div><div class="ash"><span class="fi">${ico('zip', 22, '#c4c4c4', 1.6)}</span><div style="min-width:0"><b>takeout-20261205T094512Z-001.zip</b><span>412 MB</span></div></div>`
     + `<div class="achips"><span>${ico('copy', 14, '#e5e5e5')}Copy</span><span>${ico('airdrop', 14, '#e5e5e5')}Quick Share</span></div>`
-    + `<div class="ahead">Apps</div><div class="agrid"><div class="sapp">${tile('#2f3b52', 'drive', '#a8c7fa', 22)}<span>Drive</span></div><div class="sapp">${tile('#2f3b52', 'mail', '#a8c7fa', 22)}<span>Gmail</span></div><div class="sapp">${tile('#33402f', 'bubble', '#c5e1a5', 20)}<span>Messages</span></div><div class="sapp hl"${pinAttr(1)}><div class="ic">${appIcon(52, 26)}</div><span>YT Analytics</span></div></div></div>`;
+    + `<div class="ahead">Apps</div><div class="agrid"><div class="sapp">${tile('#2f3b52', 'drive', '#a8c7fa', 22)}<span>Drive</span></div><div class="sapp">${tile('#2f3b52', 'mail', '#a8c7fa', 22)}<span>Gmail</span></div><div class="sapp">${tile('#33402f', 'bubble', '#c5e1a5', 20)}<span>Messages</span></div><div class="sapp hl"${pinAttr(1)}><div class="ic">${appIcon(52, 26)}</div><span>Musalytics</span></div></div></div>`;
   return `${andStatus()}<div class="under" style="filter:brightness(.5)">${under}</div>${hu}${sheet}<div class="handle"></div>`;
 }
 

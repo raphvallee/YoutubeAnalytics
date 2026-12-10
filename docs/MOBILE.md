@@ -1,39 +1,56 @@
 # Musalytics - Mobile App Plan (iOS + Android)
 
-Version: 0.1 · 2026-12-09
-Status: **Proposal.** Rows marked *proposed* in §1 are locked only once you confirm them. Library facts were checked against the Expo SDK 55-58 changelogs and current docs on 2026-12-09 (sources in §12).
+Version: 0.2 · 2026-12-10
+Status: **Decided.** Every decision in §0 and §1 is locked. The only choices left open are the spike-gated ones in M0, and §1 fixes the default each one falls back to, so no phase waits for an answer. Library facts were checked against the Expo SDK 55-58 changelogs and current docs on 2026-12-09 (sources in §12).
 Mockups: [`docs/mobile-mockups.html`](mobile-mockups.html) (open in a browser; one section per page, iOS left, Android right).
 
 This document is the mobile counterpart of [`BLUEPRINT.md`](BLUEPRINT.md). The web app stays the reference implementation: every number the phone shows must be the number the website shows for the same dataset and range.
 
 ---
 
-## 0. Read this first - where I would push back
+## 0. Settled decisions and why (read this first)
 
-1. **The website has no phone layout today.** The sidebar is a fixed `w-48` (192px) column, so at 390px wide the content gets about 200px, the time filter stacks into a vertical list and the leaderboards clip. "Same identity as the mobile website" can only mean the visual language (near-black canvas, border-only cards, Geist, white active pills, the dataviz palette), not the layout. The app has to invent the phone layout. I recommend porting that layout back to the web afterwards (Phase W1) so the two really match.
-2. **The store name cannot be "YT Analytics" / "YouTube ...".** Apple (guideline 5.2, intellectual property) and Google Play (impersonation / IP policy) both reject apps whose name implies an official YouTube product. **Decided: the product is called Musalytics**, on both stores and on the website. "For your Google Takeout YouTube history" belongs in the description, never the name. Before M0 ends, check that the name is free on the App Store, Google Play and in a basic trademark search. The website renames at the same time (§2.7, step 3), so there is one identity.
-3. **Relative presets go stale on a static export.** "Last 7 days" is relative to *now*, but a Takeout file is a snapshot. A 3-month-old export shows an empty "Last 7 days". This is mild in-app and fatal for widgets. Proposal: keep presets identical to web for parity, but (a) anchor them to the export's last day on **both** platforms (web change included), and (b) design widgets around data that stays true on a static file ("On this day", all-time / per-year tops), never "this week".
-4. **Do not port the Releases card.** It is dead on web: `MusicView` passes a constant empty list (`NO_RELEASES`), there is no data source and no writer. Parity with an always-empty card costs a Skia table for nothing. Delete it from web as well.
-5. **React Native means rewriting the whole UI.** Only the logic layer is shared: ingestion, analytics and lib (about 3,000 lines plus about 240 tests). Every page, component and chart (about 3,500 lines of TSX, Recharts being DOM-only) is rebuilt. If the goal were parity alone, wrapping the website in Capacitor would cost a fraction, but it would feel like a website in a box (web tab bar, web sheets, no system date pickers). Your goal is OS integration, so React Native + Expo is the right call. Budget for it (§7 totals).
-6. **Threads are the biggest technical risk.** React Native has no Web Workers. The web app moved analytics into a worker precisely because a page mount blocked the UI thread for 200-800ms at 120k rows. The mobile equivalent (worklets "Bundle Mode") is labelled *"unsupported and experimental"* in the Expo SDK 56 and 57 changelogs. Phase M0 spikes it before anything else; there is a fallback (§2.3).
-7. **You develop on Windows.** There is no iOS Simulator on Windows. iOS builds go through EAS Build (cloud macOS) or a Mac, and installing development builds on an iPhone needs the Apple Developer Program ($99/year) from day one. Android emulators and devices work fine on Windows.
+Each item was an open question in v0.1. The answer is final. Agents implement it as written and do not re-open it.
+
+1. **Framework: React Native + Expo.** Only the logic layer is shared (ingestion, analytics and lib, about 3,000 lines plus about 240 tests). Every page, component and chart (about 3,500 lines of TSX, Recharts being DOM-only) is rebuilt. Capacitor was rejected: it would cost a fraction, but it gives a website in a box (web tab bar, web sheets, no system date pickers), and OS integration is the goal.
+2. **Name: Musalytics**, on both stores, the home screen and the website. Apple (guideline 5.2) and Google Play (impersonation / IP policy) reject names that imply an official YouTube product. "For your Google Takeout YouTube history" belongs in the description, never the name. Before M0 ends, check that the name is free on the App Store, Google Play and in a basic trademark search.
+3. **Bundle id / package name: `io.github.raphvallee.musalytics`.** Permanent once published.
+4. **Website URL: the repository is renamed to `Musalytics` soon, and the site moves to `https://raphvallee.github.io/Musalytics/`.** Until then it stays at `/YoutubeAnalytics/`. No redirect repository and no custom domain. Users keep their data because IndexedDB belongs to the origin, not the path. Old links 404, which is accepted. Details in §2.7 step 6.
+5. **Relative presets stay relative to today, on both platforms.** "Last 7 days" means the 7 days before now, exactly as on web today. Reason: importing is how you fill the holes in your history, and looking back should show the whole picture, not a zoom on whatever the last export covered. An empty range is honest, so its empty state says when the data ends ("No plays in this range. Your data ends Sep 5, 2026."). Widgets avoid "this week" content for the same reason: they use data that stays true on a static file ("On this day", all-time and per-year tops).
+6. **The Releases card is deleted from web and not ported.** `MusicView` passes a constant empty list (`NO_RELEASES`); there is no data source and no writer.
+7. **The website gets a phone layout in Phase W1, after M5.** Today the sidebar is a fixed `w-48` (192px) column, so the site is unusable at 390px. The app defines the phone layout first (Music page in M5), then the web copies it. "Same identity" means the visual language (near-black canvas, border-only cards, Geist, white active pills, the dataviz palette), and after W1 also the layout.
+8. **Threads are the biggest technical risk, and the fallback is fixed in advance.** React Native has no Web Workers. The web moved analytics into a worker because a page mount blocked the UI thread for 200-800ms at 120k rows. The preferred mobile equivalent (worklets "Bundle Mode") is labelled *"unsupported and experimental"* in the Expo SDK 56 and 57 changelogs. M0 spikes it. If the spike does not clearly pass, the plan uses fallback B (§2.3) without asking.
+9. **Testing: build both platforms, test on Android only until M11.** Development happens on Windows, which has no iOS Simulator. Every mobile PR builds an iOS Simulator artifact so iOS keeps compiling. Real iOS testing starts on a Mac in M11. The Apple Developer Program ($99/year) is joined at that point, not in M0. Google Play Console ($25 once) is opened in M0.
+10. **Network features are ON by default and each one can be turned off in Settings, on mobile and on web.** The map is a core feature, so the artist-origin lookup runs without asking first. A one-time sheet on first map open says what is sent and where the switch is; it informs, it does not ask. When the lookup is off, every feature that depends on it shows an "Enable artist origin lookup" button. Details in §2.6.
+11. **Updates: store releases only, no EAS Update, plus a minimum-version gate.** The app reads a static `version.json` from the website. Below the minimum supported version it blocks with a store button. Otherwise a newer version shows a dismissable banner. Offline, it never blocks. The check is on by default and has its own switch; turning it off also disables the block. Details in §6.10.
+12. **v1 scope.** Dark content theme only. Tablets and foldables run the phone layout with a max content width. In v1: widgets, quick actions / app shortcuts, biometric lock with app-switcher blur, library export file. After v1: iPad split view and Android large-screen layouts, Siri / Spotlight / App Intents, Android "Match wallpaper colors", light theme, cloud sync (§5.4).
 
 ---
 
-## 1. Locked Decisions (proposed)
+## 1. Locked Decisions
 
 | Decision | Choice | Rationale |
 | --- | --- | --- |
-| Name | **Musalytics** (store name, home-screen name, website title). Bundle id / package name `io.github.raphvallee.musalytics` (*proposed*, reverse of the domain you already own) | Neutral name, no YouTube mark (§0.2) |
+| Name | **Musalytics** (store name, home-screen name, website title). Bundle id / package name **`io.github.raphvallee.musalytics`** | Neutral name, no YouTube mark (§0.2) |
 | Framework | **Expo SDK 58** (React Native 0.88, React 19.2, New Architecture only, Hermes V1), development builds, never Expo Go | Current SDK (released 2026-10-15). NativeTabs and toolbars are stable, `expo-widgets` is stable on iOS and gained Android, `@expo/ui` SwiftUI/Compose are stable. Native modules rule out Expo Go |
 | Repo shape | **Bun workspaces monorepo**: `apps/web` (the current Vite app, moved with `git mv`), `apps/mobile` (Expo), `packages/core` (pure TS), `packages/tokens`. `.github/workflows` stays at the root with updated paths (§2.7) | Share the tested logic, not the UI. Expo auto-configures Metro for monorepos and EAS installs with Bun when `bun.lock` is present |
+| Website URL | `/YoutubeAnalytics/` now, **`/Musalytics/` after the repo rename** (M1 PR 3). No redirect repo, no custom domain | Same origin, so users keep their data (§0.4) |
 | Navigation | **Expo Router**: `NativeTabs` (Music, Videos, Map, Library) + native stacks + form sheets | System tab bar: Liquid Glass on iOS 26+, Material bottom navigation on Android |
 | UI principle | **Native chrome, brand content** (§3.1) | Tab bar, headers, menus, sheets, alerts, pickers, switches are the OS's. Cards, leaderboards, stat tiles and charts are the brand's |
-| Styling | `packages/tokens` is the source of truth (generates web CSS variables and a mobile TS theme). Mobile uses **Uniwind** (Tailwind v4 classes) if the M0 spike passes, else `StyleSheet` + tokens | Same token names as the web shadcn theme. NativeWind v5 was still in preview in the last sources I found |
+| Theme | **Dark content only in v1**, like the website. System surfaces follow the OS appearance | Light theme later, on both platforms together |
+| Form factors | **Phones first.** Tablets and foldables run the phone layout with a max content width in v1 | Split view / nav rail are post-v1 (§5.4) |
+| Styling | `packages/tokens` is the source of truth (generates web CSS variables and a mobile TS theme). Mobile uses **Uniwind** (Tailwind v4 classes) only if Spike E clearly passes, else **`StyleSheet` + tokens** | Same token names as the web shadcn theme. NativeWind v5 was still in preview in the last sources found |
 | Charts | **`@shopify/react-native-skia` + `victory-native` (XL)** for line / area / bar; custom Skia for the heatmap calendar and the world map (d3-geo paths from the same `world-atlas` 110m file) | Recharts cannot run outside the DOM. Skia draws on the GPU and gestures run on the UI thread |
-| Compute | **`react-native-worklets` worker runtime** hosting `packages/core` (ingestion + analytics). Fallback: `@ammarahmed/react-native-workers` (Web Worker API). Decided by the M0 spike | Same rule as web Phase 9/10: the thread that paints never aggregates |
-| Storage | **`expo-sqlite`** for meta, likes, snapshot index, artist origins, settings. **Dataset packs** (versioned binary files) for stream rows and snapshot rows | Loading a pack is a native read plus one buffer copy into the worker. No per-row object creation on the JS thread (§2.4) |
-| Network | **Unchanged from web**: the only network feature is the artist-origin lookup (MusicBrainz + Open-Meteo), default ON, cached 6 months. No analytics SDK, no crash reporter, no ads | Locked decision #0 of the blueprint carries over |
+| Compute | **`react-native-worklets` worker runtime** hosting `packages/core`. Bundle Mode only if Spike A clearly passes, else **fallback B** (legacy worklets with `'worklet'` directives) | Same rule as web Phase 9/10: the thread that paints never aggregates |
+| Storage | **`expo-sqlite`** for meta, likes, snapshot index, artist origins, settings. **Dataset packs** (versioned binary files) for stream rows and snapshot rows. A `streams` table replaces packs only if Spike B shows the worker can read SQLite directly and is faster | No per-row object creation on the JS thread (§2.4) |
+| Spike rule | **An inconclusive spike takes the safest option**: fallback B for compute, packs for storage, `StyleSheet` for styling. The primary option needs a clear pass with numbers in the M0 measurements table | No phase stalls waiting for a decision |
+| Time presets | **Relative to today**, identical to web. Empty ranges name the export's last day | §0.5 |
+| Network | Two features, nothing else. Both **ON by default, each with its own switch in Settings**. (1) **Artist-origin lookup** (MusicBrainz + Open-Meteo), web and mobile, cached 6 months. (2) **Version check** (mobile only): one GET of a static `version.json` on the website, no user data sent. No analytics SDK, no crash reporter, no ads, no EAS Update | Amends locked decision #0 of the blueprint (§2.6, §6.10) |
+| Updates | **Store releases only.** Minimum-version gate + dismissable "Update available" banner (§6.10) | No Expo service at runtime |
+| Testing | **Build iOS and Android on every mobile PR; test on Android only** until M11. iOS testing on a Mac from M11 | Windows development machine (§0.9) |
+| Accounts | **Google Play Console in M0. Apple Developer Program in M11**, when Mac testing starts | iOS Simulator builds need no paid account |
+| Receiving files | **"Open in" / "Open with" document types always on.** Share extension (iOS) and share target (Android) built but **behind a flag, off by default** | Document types are the official path; `expo-sharing` receiving is experimental |
+| Portability | **Library export file** (pack + likes + origins) on mobile and web. **No cloud sync** | No new network feature (§6.9) |
 | Hosting / builds | **EAS Build + EAS Submit**, App Store + Google Play, TestFlight and Play internal testing for betas | Cloud macOS builds from a Windows machine |
 | Package manager | **Bun only** (`bun install`, `bun run`, `bunx`), same rule as web | Repo rule |
 
@@ -52,6 +69,7 @@ bun.lock          # one lockfile for the whole repo
 biome.json        # one Biome config for the whole repo
 apps/
   web/            # current Vite SPA, moved verbatim (history kept via git mv)
+    public/version.json   # latest + minimum mobile versions, read by the update gate (§6.10)
   mobile/
     app/          # Expo Router routes: (tabs)/music, videos, map, library, settings, artist/[key]
     src/
@@ -96,7 +114,7 @@ New core modules, written once and used by both platforms:
 │  tab bar, headers, sheets, gestures, Skia drawing, Reanimated       │
 ├─ RN runtime (JS thread) ──────────────────────────────────────────┤
 │  React tree · file I/O pump (FileHandle) · SQLite · origin fetches  │
-│  widget snapshots · never holds StreamRecord[]                      │
+│  widget snapshots · version check · never holds StreamRecord[]      │
 │        │ requests + ArrayBuffer chunks (worklets serializables)     │
 ├─ Worker runtime (react-native-worklets) ──────────────────────────┤
 │  packages/core: split → parse → normalize → dedupe → merge          │
@@ -107,7 +125,10 @@ New core modules, written once and used by both platforms:
 - **The rule from web Phase 9/10 carries over: no aggregation and no row materialization on the RN runtime.** The RN runtime moves bytes and renders results. The `useDatasetStore.records` array the web keeps on its UI thread (for snapshot saves and origin ranking) does not exist on mobile: snapshots become pack-file copies and origin targets become a worker request.
 - `analyticsClient.ts` (generation counter, 24-entry result cache, in-flight de-duplication) and `useAnalytics.ts` (keep the previous answer while refreshing) are ported nearly line for line. Only the transport changes, from `postMessage` to `runOnRuntimeAsync`.
 - The protocol rule "must survive `structuredClone`" becomes "must be a worklets serializable". Plain objects, arrays, `Map`, `Set`, `ArrayBuffer` and typed arrays are all supported, so the existing request and result types work unchanged.
-- **Primary:** worklets Bundle Mode, which lets the worker runtime import `packages/core` normally (third-party modules such as `date-fns` go on the `importForwarding` allow-list). **Fallback A:** `@ammarahmed/react-native-workers`, a real Web Worker API on its own Hermes runtime. It would let the web worker files port almost verbatim, but it is alpha (v1.1.0-alpha.0) and "leans on private React Native internals". **Fallback B:** legacy worklets with `'worklet'` directives on core functions (harmless no-op strings on web). M0 picks one with measurements.
+- **Chosen by Spike A, with a fixed default:**
+  - **Bundle Mode** (preferred, needs a clear pass): the worker runtime imports `packages/core` normally (third-party modules such as `date-fns` go on the `importForwarding` allow-list).
+  - **Fallback B (default when the spike is inconclusive):** legacy worklets with `'worklet'` directives on core functions (harmless no-op strings on web).
+  - **Fallback A (only if both fail):** `@ammarahmed/react-native-workers`, a real Web Worker API on its own Hermes runtime. It would let the web worker files port almost verbatim, but it is alpha (v1.1.0-alpha.0) and "leans on private React Native internals".
 
 ### 2.4 Storage
 
@@ -118,21 +139,32 @@ New core modules, written once and used by both platforms:
   packs/snap-<id>.pack   one file per snapshot
 ```
 
-- **Why packs and not a `streams` table:** reading 120k rows out of SQLite builds 120k objects on the JS thread, then copying them into the worker builds them again. That is the same 150ms+ `structuredClone` cost web Phase 10 removed, twice. A pack loads with a native read, one `ArrayBuffer` copy into the worker and a decode there. If the M0 spike shows the worker runtime can open SQLite directly, a plain `streams` table becomes an option again.
+- **Why packs and not a `streams` table:** reading 120k rows out of SQLite builds 120k objects on the JS thread, then copying them into the worker builds them again. That is the same 150ms+ `structuredClone` cost web Phase 10 removed, twice. A pack loads with a native read, one `ArrayBuffer` copy into the worker and a decode there. A plain `streams` table replaces packs only if Spike B shows the worker runtime can open SQLite directly and the result is faster; otherwise packs stay.
 - **Commit protocol (replaces Dexie's single rw transaction):** the worker merges (`add` upserts by id, last writer wins; `replace` starts empty), encodes the new pack and returns it; the RN runtime writes `streams.pack.tmp`, commits meta + likes + `pack_manifest(generation, sha1)` in one SQLite transaction, then renames the file. At startup a validator compares the pack hash with the manifest and falls back to the previous generation on mismatch. All of a run lands or none of it does, as on web.
 - **Snapshots** are pack copies (`File.copy`), instant at any size. "Replace" keeps its undo exactly as on web: snapshot first, then a destructive native confirm.
 - **Eviction:** app sandboxes are not evicted, so `navigator.storage.persist()` has no mobile meaning. The storage card shows app data size and a backup setting instead. Android Auto Backup has a 25MB per-app quota, so pack files are excluded by backup rules and the explicit export (§6.9) covers moving devices.
+- **Data format changes:** any change that an older build would misread (pack codec version, SQLite schema) raises `minimum` in `version.json` in the same release (§6.10).
 
 ### 2.5 Import flow (mobile)
 
-1. **Get the files.** System picker with multi-select (`expo-document-picker`, which also reaches Google Drive and other providers through the OS picker, no Google API involved); "Open in" / share from Files, Mail, Drive or a browser download; or a whole Takeout `.zip`.
+1. **Get the files.** System picker with multi-select (`expo-document-picker`, which also reaches Google Drive and other providers through the OS picker, no Google API involved); "Open in" / "Open with" from Files, Mail, Drive or a browser download; or a whole Takeout `.zip`. The share extension / share target exists behind a flag, off by default.
 2. **Classify (preflight).** The RN runtime reads the first 512KB and the 64KB edges through `FileHandle` and ships the bytes to the worker, which runs the unchanged `classifyTakeoutText` and `contentSignature`. The staging list behaves exactly like web `ImportReview`: role badges, reasons, sizes, batch-position labels, identical-file collapse, remove per row, more files append.
 3. **Import.** The RN runtime streams 4MB chunks to the worker with back-pressure (zip entries go through `fflate` inflate in the worker). The worker splits, parses, normalizes, dedupes and reports progress with the same `progressText` copy.
 4. **Commit** (§2.4), then `invalidate`, and pages refetch.
 
 ### 2.6 Network
 
-The origin lookup runs on the RN runtime: it is I/O-bound at 1 request per second, so it costs the JS thread nothing. The pure parts (`originTargets`, `originFromLookups`, TTL) come from core, and target ranking is a worker request. Unlike browsers, the app can send a meaningful `User-Agent` (app name, version, contact URL), which is what MusicBrainz asks API clients for. Long runs continue in the background where the OS allows it (§5). The toggle stays default ON per your earlier decision, but stores expect a disclosure: show a one-time sheet on first map open ("Artist names are sent to MusicBrainz and Open-Meteo, nothing else") whose default button keeps it on.
+**Artist-origin lookup: on by default, can be turned off, on both platforms.**
+
+- The lookup is **ON by default**, because the map is a core feature and must work out of the box. This is already the web default.
+- **One-time notice sheet** the first time the user opens a feature that needs origins (the Map tab, the origins list): it says the map places artists by looking up their names, that only artist names are sent to MusicBrainz and place names to Open-Meteo, and that it can be turned off in Settings. Buttons: "OK" (primary, the lookup keeps running) and "Turn off". The lookup starts right away, it does not wait for the sheet. On web the same copy appears as a dialog. Stores expect this disclosure.
+- **Settings › Artist origins** holds the switch.
+- **While the lookup is off**, every dependent feature shows an empty state with an "Enable artist origin lookup" button instead of its content (map, origins list, "placed" counter). Cached origins stay on disk and come back when it is turned on again.
+- The lookup runs on the RN runtime: it is I/O-bound at 1 request per second, so it costs the JS thread nothing. The pure parts (`originTargets`, `originFromLookups`, TTL) come from core, and target ranking is a worker request. Unlike browsers, the app sends a meaningful `User-Agent` (app name, version, contact URL), which is what MusicBrainz asks API clients for. Long runs continue in the background where the OS allows it (§5).
+
+**Version check (mobile only).** One GET of `version.json` from the website on launch and on return to foreground (at most once per 24h), no identifiers and no user data. ON by default, with its own switch ("Check for updates", Settings › About), separate from the lookup switch. Turning it off stops the check and disables the minimum-version block (§6.10).
+
+`BLUEPRINT.md` locked decision #0 and the `CLAUDE.md` "one network feature" sentence are updated to name these two features when M8 lands.
 
 ### 2.7 Moving the website into `apps/web` without breaking GitHub Pages
 
@@ -179,7 +211,7 @@ The web dependencies move into `apps/web/package.json`, named `@musalytics/web`.
 | `ci.yml` | `upload-artifact` and `download-artifact` `path: dist` become `path: apps/web/dist` |
 | `ci.yml` | `bunx playwright install --with-deps chromium` gets `working-directory: apps/web`, so it uses the Playwright version pinned by the web package |
 | `ci.yml` | The failure report `path: playwright-report` becomes `path: apps/web/playwright-report` |
-| `ci.yml` | New `mobile` job in M2 (Biome, `tsc`, Jest). It never touches Pages |
+| `ci.yml` | New `mobile` job in M2 (Biome, `tsc`, Jest, Android build, iOS Simulator build). It never touches Pages |
 
 The `bun install --frozen-lockfile`, `check`, `typecheck`, `test` and `build` steps stay as they are, because the root scripts delegate (step 2). The Bun cache key keeps hashing the root `bun.lock`. The repository's Pages setting ("Source: GitHub Actions") does not change.
 
@@ -196,13 +228,13 @@ The `bun install --frozen-lockfile`, `check`, `typecheck`, `test` and `build` st
 3. The PR's `ci.yml` run is green. That proves the new artifact paths, since the e2e job only passes if it found `apps/web/dist`.
 4. After merging, the `deploy.yml` run is green, and the live site plus a deep link load. If not, revert the merge commit: the previous deploy comes back on the next run.
 
-**Step 6 - Rename the repository and the site URL (separate PR, after M1 is stable).** The Pages URL comes from the repository name. Renaming the repo to `Musalytics` moves the site to `https://raphvallee.github.io/Musalytics/`. GitHub redirects git and web URLs of a renamed repository, but you should assume the old Pages path stops serving, so old bookmarks and shared links would 404.
+**Step 6 - Rename the repository to `Musalytics` (decided; M1 PR 3, may land any time after PR 1).** The Pages URL comes from the repository name, so the site moves to `https://raphvallee.github.io/Musalytics/`. GitHub redirects git and web URLs of a renamed repository, but the old Pages path stops serving.
 
 - Change `const BASE = "/YoutubeAnalytics/"` in `apps/web/vite.config.ts` to `"/Musalytics/"`. The router reads `import.meta.env.BASE_URL`, so `main.tsx` needs no change. The Playwright smoke test hardcodes `/YoutubeAnalytics/...` in its `page.goto` calls. Change those to a constant built from the same base.
 - Update `REPO_URL` in `App.tsx`, the README links and `CLAUDE.md`, and the MusicBrainz `User-Agent` contact URL (§2.6).
+- Rename the repository in GitHub settings in the same step as merging the PR, then confirm the deploy run is green and `/Musalytics/` plus a deep link load.
 - **Users keep their data.** IndexedDB belongs to the origin (`https://raphvallee.github.io`), not the path, so imported libraries, likes, snapshots and origins survive the URL change.
-- Optional redirect for old links: after the rename, create a new, tiny repository named `YoutubeAnalytics` whose Pages site redirects every path to the same path under `/Musalytics/`. Trade-off: this ends GitHub's automatic redirect for the old repository URL, so old clone URLs stop working. Skip it if nobody has the old link.
-- Alternative if you never want to touch the URL again: buy a custom domain (for example `musalytics.app`), set `BASE = "/"`, and add a `CNAME`. That also removes the repo name from the URL for good. It costs a yearly domain fee, and the site moves to a new origin, so existing users would have to re-import. Do it now or never.
+- **Not done:** no redirect repository named `YoutubeAnalytics` (it would end GitHub's automatic redirect for old clone URLs), and no custom domain (a new origin would force every user to re-import). Old `/YoutubeAnalytics/` links 404, which is accepted.
 
 ---
 
@@ -241,8 +273,8 @@ The `bun install --frozen-lockfile`, `check`, `typecheck`, `test` and `build` st
 - **Geist + Geist Mono** bundled with `expo-font`, used for content and large titles. Native chrome keeps the system font (SF Pro, Roboto/Google Sans). Dynamic Type / font scale are honored, with a cap on dense rows.
 - **Icons:** SF Symbols on iOS (`expo-symbols`), Material Symbols on Android. lucide stays web-only.
 - **App icon:** the website still ships the default Vite favicon, so a brand mark has to be designed first. iOS 26 Liquid Glass icon with dark and tinted variants; Android adaptive icon with a monochrome layer for themed icons.
-- **Appearance:** app content is dark, as on web (the site forces `class="dark"`). System surfaces (widgets, icon, notifications) follow the OS appearance. A light content theme can come later; the light tokens already exist in `index.css`.
-- **Material You:** data colors never follow the wallpaper: the palette is CVD-validated and entity-bound. An optional "Match wallpaper colors" setting (off by default) may tint Android chrome and widgets via `@expo/ui`'s `useMaterialColors`.
+- **Appearance (decided):** app content is dark-only in v1, as on web (the site forces `class="dark"`). System surfaces (widgets, icon, notifications) follow the OS appearance. A light content theme is post-v1 and ships on web and mobile together; the light tokens already exist in `index.css`.
+- **Material You:** data colors never follow the wallpaper: the palette is CVD-validated and entity-bound. The optional "Match wallpaper colors" setting for Android chrome and widgets is post-v1.
 
 ### 3.4 Component map
 
@@ -259,7 +291,7 @@ The `bun install --frozen-lockfile`, `check`, `typecheck`, `test` and `build` st
 | Hover tooltips | Long-press scrub with selection haptics, tap to pin | Same, Android haptic constants |
 | Legend hover-isolate | Tap a chip to isolate, tap again to clear | Same |
 | Map wheel / drag / double-click / buttons | Pinch, pan, double-tap, reset button | Same |
-| Wide tables (6-7 columns) | List rows (name, plays, secondary line) + "Sort by" menu; full table on iPad / landscape | Same, full table on tablets and unfolded foldables |
+| Wide tables (6-7 columns) | List rows (name, plays, secondary line) + "Sort by" menu, on every device in v1. Full tables on iPad / landscape are post-v1 | Same; full tables on tablets and foldables are post-v1 |
 
 ---
 
@@ -272,7 +304,7 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Four sections: Music, Videos, World Map, Import | NativeTabs: Music, Videos, Map, Library | Same | Same |
 | GitHub link in sidebar | Settings › About, opens in `SFSafariViewController` | Custom Tabs | Same |
 | Dataset loads at start, skeletons while computing | Same, pack decode in worker | Same | Same |
-| Time presets, year buttons, custom range, reset | Pills + native menu + native range picker | Chips + Material `DateRangePicker` | Adapted |
+| Time presets (relative to today), year buttons, custom range, reset | Pills + native menu + native range picker; empty ranges name the export's last day | Chips + Material `DateRangePicker` | Adapted |
 | Shared filter across Music and Videos | Same (Zustand store) | Same | Same |
 | Music stat tiles (4) | 2×2 grid | 2×2 grid | Same |
 | Favorite artists (rank, plays, est. time, likes, share bar, vs snap) | Rows + sort menu; every column reachable | Same | Adapted |
@@ -282,7 +314,7 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Snapshot compare picker, compare trend, delta column | Native menu, Skia trend, delta in rows | Same | Same |
 | Taste over time, Absolute / Share, legend isolate | Segmented control, tap-isolate, scrub tooltip | Same | Adapted |
 | Track eras | Same | Same | Same |
-| Releases card | Not ported (dead on web, §0.4) | Not ported | n/a |
+| Releases card | Not ported; deleted from web too (§0.6) | Not ported | n/a |
 | Top tracks (25) | Same | Same | Same |
 | Videos stat tiles, channels with first watch + unattributed footnote | Same, first watch as secondary line | Same | Same |
 | Viewing trend, peak hours (peak in orange), weekdays | Same | Same | Same |
@@ -291,8 +323,8 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Map zoom and pan (wheel, drag, double-click, +/− buttons) | Pinch, pan, double-tap, reset button | Same | Adapted |
 | Map hover tooltip per place | Tap a place: card with artists | Same | Adapted |
 | Origins table with precision chips and MusicBrainz name-mismatch hint | Same | Same | Same |
-| Origin lookup: toggle, run, cancel, progress, clear cache, TTL refresh | Settings + map header; background continuation best effort (§5) | Settings + map header; foreground service with progress notification | Better on Android, Alternative on iOS for long background runs |
-| Drag and drop files onto the page | Not possible on iPhone in practice. Alternative: system picker (multi-select, Drive), Open in / share from Files, Mail, Safari downloads. iPad drag and drop in M10 | Not possible on phones. Alternative: picker, share target, "Open with" | Alternative |
+| Origin lookup: toggle, run, cancel, progress, clear cache, TTL refresh | ON by default, switch in Settings; one-time notice sheet; "Enable" button on dependent features while off (same on web after W1); map header; background continuation best effort (§5) | Same default and switch; foreground service with progress notification | Better on Android, Alternative on iOS for long background runs |
+| Drag and drop files onto the page | Not possible on iPhone in practice. Alternative: system picker (multi-select, Drive), "Open in" from Files, Mail, Safari downloads. iPad drag and drop is post-v1 | Not possible on phones. Alternative: picker, "Open with" | Alternative |
 | Drop a whole Takeout folder | Alternative, and better: import the Takeout `.zip` directly | Same | Better |
 | Content-based classification, batch labels, identical-file collapse, remove row | Same (core code unchanged) | Same | Same |
 | Add vs Replace, remembered choice, snapshot before replace, zero-row guard | Segmented control, destructive alert | Segmented buttons, dialog | Same |
@@ -300,13 +332,13 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Post-import report (new, already imported, total, likes, skipped) | Same | Same | Same |
 | Load example data | Bundled asset (works offline) | Same | Same |
 | Imported dataset meta + Clear data | Same, destructive confirm | Same | Same |
-| Liked playlist upload / clear | Picker or share; auto-routed from zip | Same | Same |
+| Liked playlist upload / clear | Picker or "Open in"; auto-routed from zip | Same | Same |
 | Snapshots: save named, list, delete | Same, swipe to delete | Same, long-press to delete | Same |
 | Browser storage card (usage, quota, eviction-protected) | Alternative: app data size + "Include in device backup" switch (eviction does not exist) | Same | Alternative |
 | PNG export of any chart (12px margin, `#0d0d0d`) | Share sheet, Save to Photos, Save to Files | Sharesheet, save to gallery | Better |
-| Keyboard navigation, focus rings, aria labels | VoiceOver labels, Dynamic Type, hardware keyboard on iPad | TalkBack labels, font scale | Adapted |
+| Keyboard navigation, focus rings, aria labels | VoiceOver labels, Dynamic Type | TalkBack labels, font scale | Adapted |
 | Error boundary | Same, with a "Copy diagnostics" action | Same | Same |
-| Data never leaves the device except the origin lookup | Same; App Store label "Data Not Collected" (see §9 caveat) | Same; Play data safety | Same |
+| Data never leaves the device except the origin lookup | Same, plus the anonymous version check (§6.10); App Store label "Data Not Collected" (see §9 caveat) | Same; Play data safety | Same |
 
 ---
 
@@ -324,12 +356,10 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Haptics: selection ticks while scrubbing, success on import, warning on replace | `expo-haptics` | Stable | M5-M11 |
 | Home Screen and Lock Screen widgets with timelines | `expo-widgets` (SwiftUI via `@expo/ui`) | Stable on iOS (SDK 56) | M10 |
 | Open in / Copy to app for `.zip`, `.json`, `.csv` | Document types in app config | Stable (official path) | M4 |
-| Share extension for the same types | `expo-sharing` receiving | **Experimental**; Apple does not officially support the way it opens the main app | M4, behind a flag |
+| Share extension for the same types | `expo-sharing` receiving | **Experimental**; Apple does not officially support the way it opens the main app | M4, behind a flag, off by default |
 | Background continuation of the origin lookup | Local Expo module wrapping `BGContinuedProcessingTask` (iOS 26+, system progress UI) | Apple API is new; forum reports of unpredictable expiry, so best effort, resume on next open | M7 |
-| Siri, Shortcuts, Spotlight, Apple Intelligence ("Show my top artists in 2025", Spotlight finds "Khruangbin") | `expo-app-intents` | **Alpha** (SDK 58) | M10, gated |
 | Home Screen quick actions (Import, On this day, World map) | `expo-quick-actions` (community, by Evan Bacon) | Compatibility confirmed up to SDK 56 in its README, verify for 58 | M10 |
 | Face ID lock, blur in app switcher | `expo-local-authentication` + privacy overlay | Stable | M8 |
-| iPad: sidebar + split view, desktop-like layout | NativeTabs sidebar adaptivity, `@expo/ui` `NavigationSplitView` (SDK 58) | Stable / new | M10 |
 | Liquid Glass app icon (dark, tinted) | Icon Composer asset | Verify Expo config at M2 | M2 |
 
 ### 5.2 Android
@@ -341,27 +371,37 @@ Same = identical capability and interaction. Adapted = identical capability, tou
 | Predictive back (sheets, stacks, back-to-home) | New native stack (react-native-screens 4.25+) | Experimental in SDK 56, re-check at M2 | M2 |
 | Filter chips, segmented buttons, switches, dialogs, `DateRangePicker`, modal bottom sheet | `@expo/ui` Jetpack Compose | Stable (SDK 56), `DateRangePicker` added in SDK 58 | M5-M8 |
 | Home screen widgets (Compose subset, Material colors, interactions) | `expo-widgets` with `enableAndroid` | Added in SDK 58, no stability label yet. Fallback: `react-native-android-widget` (renders views to an image) | M10 |
-| Share target and "Open with" for zip / json / csv | `expo-sharing` intent filters (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) + `ACTION_VIEW` | Experimental (SDK 55) | M4 |
+| "Open with" for zip / json / csv | `ACTION_VIEW` intent filters | Stable | M4 |
+| Share target for the same types | `expo-sharing` intent filters (`ACTION_SEND`, `ACTION_SEND_MULTIPLE`) | Experimental (SDK 55) | M4, behind a flag, off by default |
 | Origin lookup in the background | Foreground service (`dataSync` type) with a progress notification; promoted to an Android 16 Live Update (`Notification.ProgressStyle`) when eligible | Platform APIs stable; no Expo wrapper, so a small local Kotlin module | M7 |
 | App shortcuts (static, dynamic, pinnable) | `expo-quick-actions` | Same caveat as iOS | M10 |
 | Themed (monochrome) icon, splash screen API | App config | Stable | M2 |
 | Biometric lock, optional hide in recents | `expo-local-authentication`, `FLAG_SECURE` (off by default, it also blocks screenshots) | Stable | M8 |
-| Large screens and foldables (navigation rail, two panes at 600dp+) | Responsive layout | Custom | M10 |
-| Optional wallpaper-matched chrome | `useMaterialColors` | Stable (SDK 56) | M10 |
 
-### 5.3 Considered and rejected
+### 5.3 Rejected
 
 - **Live Activities / Dynamic Island:** there is no live event in a static export, and the continued-processing system UI already covers the only long task.
 - **Apple Maps / Google Maps tiles for the world map:** tile loading is network traffic and breaks local-first. The map stays a bundled Skia render, like web.
 - **Push notifications:** no server exists. The only notifications are local (lookup progress, import finished while backgrounded).
-- **iCloud / Google Drive sync of the library:** possible later via CloudKit / Drive app folder, but it is a second network feature and needs its own decision. Explicit export (§6.9) covers moving devices for now.
+- **iCloud / Google Drive sync of the library:** a second data-carrying network feature. The library export file (§6.9) covers moving devices.
+- **EAS Update (over-the-air JS updates):** the app would call an Expo server at launch. Store releases plus the minimum-version gate (§6.10) cover the need.
+- **Custom domain and redirect repository for the website** (§2.7 step 6).
+
+### 5.4 Post-v1 (planned, not in M0-M11)
+
+- iPad split view, sidebar and full tables (`@expo/ui` `NavigationSplitView`); iPad drag and drop of files.
+- Android large screens and foldables: navigation rail, two panes at 600dp+.
+- Siri, Shortcuts, Spotlight, Apple Intelligence via `expo-app-intents` (alpha in SDK 58).
+- Android "Match wallpaper colors" (`useMaterialColors`), off by default.
+- Light content theme, on web and mobile together.
+- Turning the share extension / share target flag on by default once `expo-sharing` receiving is stable.
 
 ---
 
 ## 6. Screens (see the mockups)
 
 ### 6.1 Music
-Large title "Music" with the active range and play count underneath. Pill row (All time, 7 days, 30 days, 365 days, then dataset years), calendar button with a native menu (Custom range…, Reset, Compare with snapshot ›). 2×2 stat tiles. Cards in web order: Favorite artists, Compare (when a snapshot is selected), Taste over time (segmented Absolute / Share), Track eras, Top tracks. Every card header carries a share button where web has "PNG". Header search filters artists and tracks.
+Large title "Music" with the active range and play count underneath. Pill row (All time, 7 days, 30 days, 365 days, then dataset years), calendar button with a native menu (Custom range…, Reset, Compare with snapshot ›). Presets count back from today; an empty range says when the data ends. 2×2 stat tiles. Cards in web order: Favorite artists, Compare (when a snapshot is selected), Taste over time (segmented Absolute / Share), Track eras, Top tracks. Every card header carries a share button where web has "PNG". Header search filters artists and tracks.
 
 ### 6.2 Artist sheet
 Opens from a row tap (form sheet / bottom sheet; medium detent shows totals and the affinity chart, large shows everything). Totals line ("1,284 plays · est. 74h 54m · All time"), Play frequency with scrub tooltip and pinch zoom, Top tracks over time, Top tracks. Context menu on long-press: Open, Share card, Copy name.
@@ -370,13 +410,13 @@ Opens from a row tap (form sheet / bottom sheet; medium detent shows totals and 
 Same header pattern. Stat tiles (Videos watched, Channels, Range), Top channels with first-watch secondary line and the unattributed footnote, Viewing trend, Watch-time calendar (horizontal scroll, newest month visible first), Peak viewing hours (peak orange), Day of week.
 
 ### 6.4 World Map
-Title with "1,912 / 3,255 artists placed" or live progress with a stop button. Segmented Dots / Heat / Heat · plays. Pinch, pan, double-tap, reset. Tapping a place opens a small card (place, plays, artists). Below: Artist origins list with precision chips and mismatch hints. First open shows the lookup disclosure sheet (§2.6).
+The lookup starts on first open, and the one-time notice sheet appears over the map (§2.6). If the user turned the lookup off, the tab shows an empty state with an "Enable artist origin lookup" button. Otherwise: title with "1,912 / 3,255 artists placed" or live progress with a stop button. Segmented Dots / Heat / Heat · plays. Pinch, pan, double-tap, reset. Tapping a place opens a small card (place, plays, artists). Below: Artist origins list with precision chips and mismatch hints.
 
 ### 6.5 Library (the web Import page)
-Import card (Choose files, Import Takeout .zip, Load example) and the staging list with role badges, per-row remove and the Add / Replace control. Then grouped rows: Imported dataset (meta + Clear data), Liked playlist, Snapshots, Artist origins. Gear button to Settings.
+Import card (Choose files, Import Takeout .zip, Load example) and the staging list with role badges, per-row remove and the Add / Replace control. Then grouped rows: Imported dataset (meta + Clear data), Liked playlist, Snapshots, Artist origins, Export library. Gear button to Settings.
 
 ### 6.6 Settings (new on mobile, collects what web spreads over the Import page)
-Artist origins (toggle, run now, cache, last updated, clear cache), Privacy (Face ID / biometric lock, hide in app switcher), Storage (app data size, device backup switch, export / import library), Widgets (data range), About (version, GitHub, licenses).
+Artist origins (switch, on by default; run now, cache, last updated, clear cache), Privacy (Face ID / biometric lock, hide in app switcher), Storage (app data size, device backup switch, export / import library), Widgets (data range), About (version, update status, "Check for updates" switch on by default, GitHub, licenses).
 
 ### 6.7 Empty state and onboarding
 Three-step Takeout explainer (same steps as the README: "YouTube and YouTube Music" only, history as JSON, history only), a button that opens takeout.google.com in the in-app browser, then "Choose files" / "Load example".
@@ -387,8 +427,16 @@ Three-step Takeout explainer (same steps as the README: "YouTube and YouTube Mus
 - **Listening calendar** (large): the last full months of the export as a heat grid.
 - Every widget carries "Data until Sep 5, 2026" so staleness is visible, never hidden.
 
-### 6.9 Move library between devices (new, both platforms and web)
-Export the current pack plus likes and origins as one file through the share sheet, import it on another phone or on the website. Row ids are identical everywhere (§2.2), so `add` mode merges cleanly.
+### 6.9 Move library between devices (both platforms and web)
+Export the current pack plus likes and origins as one file through the share sheet (web: a download), import it on another phone or on the website. Row ids are identical everywhere (§2.2), so `add` mode merges cleanly. No cloud sync.
+
+### 6.10 Update gate (mobile)
+- **Source:** `apps/web/public/version.json`, deployed with the website, e.g. `{ "latest": "1.4.0", "minimum": "1.2.0", "ios": "<App Store URL>", "android": "<Play URL>" }`. A release bumps `latest`. A release that changes a data format an older build would misread (pack codec, SQLite schema, export file) also bumps `minimum`.
+- **Switch:** "Check for updates" in Settings › About, ON by default. When off, no request is made, the banner never shows and the blocking view is lifted, including a cached block.
+- **Check:** on launch and on return to foreground, at most once per 24h, with a short timeout. The last answer is cached in SQLite.
+- **Installed version below `minimum`:** full-screen blocking view ("This version can no longer read your library safely. Update to continue.") with a button to the store page. No dismiss.
+- **Installed version below `latest` only:** dismissable "Update available" banner at the top of the Library tab, shown again after 7 days.
+- **Offline, timeout or malformed file:** never blocks. The cached answer still applies, so a build already known to be below `minimum` stays blocked offline.
 
 ---
 
@@ -396,16 +444,16 @@ Export the current pack plus likes and origins as one file through the share she
 
 Estimates are focused days for one developer.
 
-### Phase M0 - Decisions and spikes (4-5 days)
-- [ ] Confirm §1 decisions and answer §11 (iPad scope, preset anchoring, site URL).
-- [ ] Check that "Musalytics" is free on both stores and in a basic trademark search; reserve the app records.
-- [ ] Apple Developer Program + Google Play Console accounts; bundle id / package name `io.github.raphvallee.musalytics`; EAS project.
-- [ ] Spike A, compute: worklets worker runtime runs core `musicDashboard` and `videoDashboard` over a 120k-row synthetic set on a low-end Android (4GB RAM) and an iPhone. Record cold and warm timings and JS-thread long tasks. Decide Bundle Mode vs fallback A vs fallback B.
-- [ ] Spike B, storage: 120k rows load path, pack (native read + copy + decode in worker) vs SQLite read + copy. Also test whether the worker runtime can open SQLite directly.
+### Phase M0 - Accounts and spikes (4-5 days)
+- [ ] Check that "Musalytics" is free on both stores and in a basic trademark search.
+- [ ] Google Play Console account; reserve the package name `io.github.raphvallee.musalytics`; EAS project. (Apple Developer Program waits until M11, §0.9.)
+- [ ] Spike A, compute: worklets worker runtime runs core `musicDashboard` and `videoDashboard` over a 120k-row synthetic set on a low-end Android (4GB RAM). Record cold and warm timings and JS-thread long tasks. Bundle Mode only on a clear pass; otherwise fallback B (§2.3).
+- [ ] Spike B, storage: 120k rows load path, pack (native read + copy + decode in worker) vs SQLite read + copy. Also test whether the worker runtime can open SQLite directly. Packs unless SQLite is clearly faster from the worker.
 - [ ] Spike C, charts: Skia stacked area (9 series × 60 months) with scrub at 60fps; world map with 180 country paths plus pinch zoom.
 - [ ] Spike D, ingestion memory: streaming split of a 100MB synthetic export on the 4GB Android without OOM.
-- [ ] Spike E, styling: Uniwind with the token package, or fall back to `StyleSheet`.
-- [ ] **Checkpoint:** a measurements table appended to this doc, every proposed decision locked or changed with the reason.
+- [ ] Spike E, styling: Uniwind with the token package on a clear pass, otherwise `StyleSheet`.
+- [ ] Spikes A-E also produce an EAS iOS Simulator build, to prove each library compiles for iOS.
+- [ ] **Checkpoint:** a measurements table appended to this doc, with the option each spike selected under the spike rule (§1).
 
 ### Phase M1 - Monorepo + `packages/core` (3-4 days, pure refactor, web behavior unchanged)
 - [ ] PR 1, move only (§2.7 steps 1-5): `git mv` the website into `apps/web`; root `package.json` becomes the workspace root (`apps/*`, `packages/*`) with delegating scripts.
@@ -415,17 +463,17 @@ Estimates are focused days for one developer.
 - [ ] PR 2: extract `packages/core` (§2.2) with the five ports; web adapters keep today's behavior.
 - [ ] PR 2: move the unit tests with their modules; golden and verify scripts import from core.
 - [ ] PR 2: pin one `react` version across the workspace (duplicate React breaks Metro) and add a check for it.
-- [ ] PR 3, website rename (§2.7 step 6): title, header and README say Musalytics. Optionally rename the repo and switch `BASE` to `/Musalytics/` in the same PR, with the e2e paths built from the base.
-- [ ] **Checkpoint:** `bun run check`, `typecheck`, `test`, `build`, `test:e2e` green; `bun run golden` reports identical analytics output; the Pages deploy serves the site at its current base path, deep links included.
+- [ ] PR 3, website rename (§2.7 step 6): title, header and README say Musalytics; repo renamed to `Musalytics`; `BASE` becomes `/Musalytics/`, with the e2e paths built from the base. Can land any time after PR 1.
+- [ ] **Checkpoint:** `bun run check`, `typecheck`, `test`, `build`, `test:e2e` green; `bun run golden` reports identical analytics output; the Pages deploy serves the site at its base path (`/Musalytics/` once PR 3 lands), deep links included.
 
 ### Phase M2 - Mobile shell (4-5 days)
 - [ ] `apps/mobile` on Expo SDK 58 with Expo Router; NativeTabs (Music, Videos, Map, Library); stacks; Settings route.
-- [ ] Token package wired; Geist and Geist Mono; dark canvas; SF Symbols / Material Symbols; brand components (Card, StatTile, Pill, ListRow, Skeleton).
+- [ ] Token package wired; Geist and Geist Mono; dark canvas; SF Symbols / Material Symbols; brand components (Card, StatTile, Pill, ListRow, Skeleton, EmptyState).
 - [ ] App icon (new brand mark), Liquid Glass icon variants, Android adaptive + monochrome icon, splash.
-- [ ] Edge-to-edge, predictive back check, iOS scene lifecycle (required by the iOS 27 SDK), safe areas.
-- [ ] Development builds through EAS for a physical iPhone and an Android device.
-- [ ] CI: `mobile` job (Biome, `tsc`, Jest via `jest-expo`) in `ci.yml`.
-- [ ] **Checkpoint:** dev builds install on both phones; tabs, headers and sheets look native; empty states render; CI green.
+- [ ] Edge-to-edge, predictive back check, iOS scene lifecycle (required by the iOS 27 SDK), safe areas, max content width on tablets.
+- [ ] Development build through EAS on a physical Android device; iOS Simulator build through EAS.
+- [ ] CI: `mobile` job (Biome, `tsc`, Jest via `jest-expo`, Android build, iOS Simulator build) in `ci.yml`.
+- [ ] **Checkpoint:** dev build installs on the Android phone; tabs, headers and sheets look native; empty states render; iOS Simulator build succeeds; CI green.
 
 ### Phase M3 - Engine: storage + worker (4-5 days)
 - [ ] SQLite schema v1 + migrations; prefs; dataset pack codec with round-trip and golden tests in core.
@@ -437,12 +485,12 @@ Estimates are focused days for one developer.
 - [ ] Picker (multi-select), Takeout `.zip` reader, streaming splitter, classification preflight UI (staging list parity).
 - [ ] Add / Replace with remembered choice, snapshot-before-replace, destructive confirm, zero-row guard.
 - [ ] Progress UI with `progressText`; post-import report; example data asset; likes routed from the batch.
-- [ ] iOS document types ("Open in"); Android intent filters; share extension behind a flag.
+- [ ] iOS document types ("Open in"); Android `ACTION_VIEW` intent filters; share extension and share target behind a flag, off by default.
 - [ ] Port the Playwright import specs to Maestro flows (same fixtures).
-- [ ] **Checkpoint:** the real 23.5MB export imports on both phones with counts identical to web (56,300 kept, 39,744 music, 16,556 YouTube); a Takeout zip imports in one step; re-import in Add mode changes nothing.
+- [ ] **Checkpoint:** the real 23.5MB export imports on the Android phone with counts identical to web (56,300 kept, 39,744 music, 16,556 YouTube); a Takeout zip imports in one step; re-import in Add mode changes nothing.
 
 ### Phase M5 - Music (7-9 days)
-- [ ] Filter bar (pills / chips, native menu, native range pickers), shared filter store.
+- [ ] Filter bar (pills / chips, native menu, native range pickers), shared filter store, presets relative to today, empty-range state naming the export's last day.
 - [ ] Stat tiles, artist rows with sort menu and delta column, compare picker and trend.
 - [ ] Skia stacked area (Absolute / Share, tap-isolate legend, scrub tooltip), Track eras, Top tracks.
 - [ ] Artist sheet with affinity chart (pinch / pan), eras, tracks; context menus; header search.
@@ -456,40 +504,45 @@ Estimates are focused days for one developer.
 ### Phase M7 - World Map + origins (6-8 days)
 - [ ] Skia map from the same projection (`geoEqualEarth`, 960×500 fit), dots / heat / heat-plays, land-clipped glow, pinch / pan / double-tap / reset, place card.
 - [ ] Origins list with precision chips and mismatch hints.
-- [ ] Lookup engine on the RN runtime (1 req/s, backoff, per-row persistence, TTL, cancel) with the first-run disclosure.
-- [ ] Android foreground service + progress notification (+ Live Update when eligible); iOS continued-processing task, best effort, resume on open.
-- [ ] **Checkpoint:** a full run against the real dataset survives backgrounding on Android and resumes cleanly on iOS without re-querying cached artists.
+- [ ] Default and switch: lookup ON by default, one-time notice sheet on first open, Settings switch, "Enable artist origin lookup" empty state on every dependent feature while off (§2.6).
+- [ ] Lookup engine on the RN runtime (1 req/s, backoff, per-row persistence, TTL, cancel).
+- [ ] Android foreground service + progress notification (+ Live Update when eligible); iOS continued-processing task, best effort, resume on open (implemented now, verified on iOS in M11).
+- [ ] **Checkpoint:** on a fresh install the map fills without any extra tap; turning the switch off stops all requests and shows the Enable state; a full run against the real dataset survives backgrounding on Android without re-querying cached artists.
 
-### Phase M8 - Library + Settings parity (3-4 days)
+### Phase M8 - Library + Settings parity + update gate (4-5 days)
 - [ ] Dataset meta card, Clear data, likes upload / clear, snapshots save / rename / delete.
-- [ ] Settings: origins, privacy lock, app-switcher blur, storage and backup switch, About.
-- [ ] **Checkpoint:** every control on the web Import page has a mobile home (checklist against `ImportView.tsx`).
+- [ ] Settings: origins, privacy lock, app-switcher blur, storage and backup switch, About with update status.
+- [ ] Update gate (§6.10): `apps/web/public/version.json`, "Check for updates" switch (on by default), check with 24h cache, blocking view below `minimum`, dismissable banner below `latest`, never blocks offline without a cached block, never blocks with the switch off.
+- [ ] Amend `BLUEPRINT.md` locked decision #0 and `CLAUDE.md` to name the two network features (§2.6).
+- [ ] **Checkpoint:** every control on the web Import page has a mobile home (checklist against `ImportView.tsx`); the gate blocks, warns and stays silent for the three version cases, offline, and with the switch off.
 
 ### Phase M9 - Sharing and data portability (2-3 days)
 - [ ] Chart image export (12px margin, `#0d0d0d`, 2x scale) to share sheet / Photos / Files.
 - [ ] Library export / import file (mobile and web).
 - [ ] **Checkpoint:** a library exported from the website imports on a phone and shows identical numbers.
 
-### Phase M10 - OS integration (6-8 days)
+### Phase M10 - OS integration (4-5 days)
 - [ ] Widgets on both platforms (On this day, Top artists, Calendar) with precomputed timelines.
-- [ ] Quick actions / app shortcuts; Spotlight + App Intents behind a flag while `expo-app-intents` is alpha.
-- [ ] iPad split view and Android large-screen layouts; optional Material You chrome.
+- [ ] Quick actions / app shortcuts.
 - [ ] Haptics pass.
-- [ ] **Checkpoint:** widgets refresh after an import and change daily without opening the app; quick actions deep-link to the right tab.
+- [ ] **Checkpoint:** widgets refresh after an import and change daily without opening the app; quick actions deep-link to the right tab. (Verified on Android; iOS in M11.)
 
-### Phase M11 - Quality and release (5-6 days)
+### Phase M11 - iOS testing, quality and release (7-9 days)
+- [ ] Join the Apple Developer Program; reserve the bundle id and the App Store record.
+- [ ] iOS pass on the Mac (Simulator) and an iPhone (development build): every M2-M10 checkpoint re-run on iOS, including import counts, background continuation and widgets.
 - [ ] Accessibility: VoiceOver / TalkBack chart summaries (same text as the web `aria-label`s), Dynamic Type, Reduce Motion.
 - [ ] Performance budgets: cold start, tab switch, filter change at 120k rows (port of the web Phase 10 smoke).
 - [ ] Maestro smoke in CI on an Android emulator for every PR; iOS on a nightly macOS job.
 - [ ] Store assets, privacy declarations, TestFlight and Play internal testing, then production.
 - [ ] **Checkpoint:** both store builds approved; crash-free beta week.
 
-### Phase W1 - Bring the website to the same phone identity (3-5 days, optional, after M5)
+### Phase W1 - Bring the website to the same phone identity (3-5 days, after M5)
 - [ ] Responsive layout under 640px: bottom tab bar instead of the sidebar, chip-style filter row, row-style leaderboards.
 - [ ] `.zip` import and library export / import on web (core code from M4 / M9).
-- [ ] Remove the Releases card; apply the preset anchoring decision (§0.3).
+- [ ] Remove the Releases card (§0.6).
+- [ ] Origin lookup on web: default stays ON; add the one-time notice dialog and the "Enable artist origin lookup" empty states shown while it is off (§2.6).
 
-**Total:** about 54-70 focused days for M0-M11, plus 3-5 for W1. The UI rewrite (M5-M7) is the largest block, as expected from §0.5.
+**Total:** about 55-72 focused days for M0-M11, plus 3-5 for W1. The UI rewrite (M5-M7) is the largest block, as expected from §0.1.
 
 ---
 
@@ -500,7 +553,8 @@ Estimates are focused days for one developer.
 | `packages/core` | Vitest (existing ~240 tests move here) + golden oracle scripts | Every PR |
 | `apps/web` | Existing Vitest + Playwright | Every PR (unchanged) |
 | `apps/mobile` units | Jest (`jest-expo`) + React Native Testing Library, run through `bun run` | Every PR |
-| Mobile E2E | Maestro flows mirroring the Playwright smoke (import fixture, visit every tab, assert non-empty charts) | Android emulator on PRs, iOS nightly |
+| `apps/mobile` builds | Android build + iOS Simulator build | Every PR touching `apps/mobile` or `packages/**` |
+| Mobile E2E | Maestro flows mirroring the Playwright smoke (import fixture, visit every tab, assert non-empty charts) | Android emulator on PRs from M4; iOS nightly from M11 |
 | Cross-platform equality | One golden fixture, results compared between web and mobile engines | Every PR touching core |
 | Performance | 120k synthetic dataset, JS-thread long-task monitor in dev builds | Release checklist |
 
@@ -510,9 +564,9 @@ New gates go into `.github/workflows/ci.yml`, as the repo rules require.
 
 ## 9. Distribution
 
-- **Accounts:** Apple Developer Program ($99/year), Google Play Console ($25 once).
-- **Builds:** EAS Build (cloud macOS for iOS), EAS Submit, auto-incremented build numbers. EAS Update (over-the-air JS updates) is optional; it adds an Expo service dependency, so it is your call.
-- **Privacy declarations:** no account, no tracking, no third-party SDKs. Caveat: the origin lookup sends artist names to MusicBrainz and Open-Meteo. Apple's "Data Not Collected" covers data that is not retained beyond servicing the request, but declare it carefully and keep the disclosure sheet; Google Play's data safety form needs the same care.
+- **Accounts:** Google Play Console ($25 once) in M0. Apple Developer Program ($99/year) in M11.
+- **Builds:** EAS Build (cloud macOS for iOS), EAS Submit, auto-incremented build numbers. No EAS Update (§5.3).
+- **Privacy declarations:** no account, no tracking, no third-party SDKs. The origin lookup is on by default (with a switch and a one-time notice) and sends artist names to MusicBrainz and place names to Open-Meteo; the version check is on by default (with a switch) and sends no data beyond the request itself. Apple's "Data Not Collected" covers data that is not retained beyond servicing the request, but declare it carefully and keep the notice sheet; Google Play's data safety form needs the same care.
 - **Review risks:** the app name and any YouTube marks (§0.2); screenshots must not show the YouTube logo.
 
 ---
@@ -521,29 +575,47 @@ New gates go into `.github/workflows/ci.yml`, as the repo rules require.
 
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
-| Worklets Bundle Mode unstable in production | Medium | High | Spike A; fallback A (react-native-workers) or B (`'worklet'` directives) |
+| Worklets Bundle Mode unstable in production | Medium | High | Spike A; fallback B is the default unless Bundle Mode clearly passes |
 | Low-RAM Android OOM on large exports | High without streaming | High | Streaming splitter is mandatory on mobile (Spike D) |
 | Skia chart performance or gesture conflicts inside scroll views | Medium | Medium | Spike C; charts scrub only after a long-press, so vertical scroll keeps working |
-| `expo-sharing` receiving stays experimental or breaks on a new iOS | Medium | Low | Document types ("Open in") are the official path; the share extension is behind a flag |
+| iOS-only bugs found late, because real iOS testing starts in M11 | Medium | Medium | iOS Simulator build on every mobile PR; M11 budgets a full iOS re-run of every checkpoint |
+| `expo-sharing` receiving stays experimental or breaks on a new iOS | Medium | Low | Document types ("Open in") are the official path; the share extension is behind a flag, off by default |
 | `expo-widgets` Android immature | Medium | Low | `react-native-android-widget` fallback |
 | `BGContinuedProcessingTask` expires unpredictably | Medium | Low | Lookups are resumable by design (per-row persistence) |
+| Update gate locks users out by mistake (bad `version.json`) | Low | High | Malformed file never blocks; `minimum` only changes with a data-format change; checkpoint tests the three cases |
 | Store rejection over naming / trademark | Low (renamed to Musalytics) | High | Name check in M0; no YouTube logo in screenshots |
 | Pages deploy breaks after the move into `apps/web` | Medium | High | Move-only PR; artifact paths updated in both workflows; CI e2e runs on the moved build; revert the merge if the deploy fails (§2.7) |
-| Old links 404 after a repo rename | High if renamed | Low | Optional redirect repo, or keep the old URL (§2.7 step 6). Users' data is unaffected |
+| Old `/YoutubeAnalytics/` links 404 after the repo rename | High | Low | Accepted. Users' data is unaffected (same origin) |
 | Duplicate React versions in the monorepo | Medium | Medium | Single pinned version + check script |
 | Web regressions during core extraction | Low | High | M1 is a pure refactor gated by golden output + full web CI |
 
 ---
 
-## 11. Open questions for you
+## 11. Decision log (2026-12-10)
 
-1. ~~**Name:**~~ Answered: **Musalytics**, website included.
-2. **iPad / tablets:** first-class in v1 (desktop-like split layout, M10) or later?
-3. **Presets:** anchor relative presets to the export's last day on both platforms (§0.3)?
-4. ~~**Monorepo:**~~ Answered: the website moves into `apps/web`, workflows updated so Pages keeps deploying (§2.7).
-   - **Site URL:** keep `/YoutubeAnalytics/`, rename the repo to get `/Musalytics/` (old links 404 unless you add the redirect repo), or move to a custom domain (§2.7 step 6)?
-5. **Origin lookup disclosure:** OK to show a one-time sheet that keeps your default ON?
-6. **Light content theme:** wanted in v1, or dark-only like the website?
+Every v0.1 open question, with its final answer. Nothing here is open.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 1 | Name | Musalytics, website included |
+| 2 | Bundle id | `io.github.raphvallee.musalytics` |
+| 3 | Framework | Expo + React Native (Capacitor rejected) |
+| 4 | Monorepo | Website moves into `apps/web`, workflows updated so Pages keeps deploying (§2.7) |
+| 5 | Site URL | Keep `/YoutubeAnalytics/` for now; rename the repo to `Musalytics` soon (M1 PR 3). No redirect repo, no custom domain |
+| 6 | Presets | Relative to today on both platforms, as on web. Not anchored to the export end |
+| 7 | Releases card | Deleted from web (W1), not ported |
+| 8 | iPad / tablets | Run the phone layout in v1; split view and nav rail post-v1 |
+| 9 | Light theme | Dark-only in v1 |
+| 10 | Network defaults | Both network features (origin lookup, version check) ON by default, each with a switch in Settings. The map is a core feature. One-time notice sheet; "Enable" button on dependent features while the lookup is off |
+| 11 | Web phone layout | Phase W1, after M5 |
+| 12 | OTA updates | No EAS Update. Minimum-version gate + dismissable banner via `version.json`, behind the "Check for updates" switch (on by default) |
+| 13 | iOS testing | Build both platforms from M0; test on Android only until M11, then on a Mac and an iPhone |
+| 14 | Apple account | Joined in M11 |
+| 15 | Spike outcomes | Inconclusive means the safest option: fallback B, packs, `StyleSheet` |
+| 16 | Receiving files | "Open in" / "Open with" on; share extension / target behind a flag, off by default |
+| 17 | v1 OS integrations | Widgets, quick actions, biometric lock + app-switcher blur. App Intents / Spotlight post-v1 |
+| 18 | Material You | Post-v1 |
+| 19 | Portability | Library export file; no cloud sync |
 
 ---
 
