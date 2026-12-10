@@ -449,9 +449,9 @@ Estimates are focused days for one developer.
 - [ ] Google Play Console account; reserve the package name `io.github.raphvallee.musalytics`; EAS project. (Apple Developer Program waits until M11, §0.9.)
 - [ ] Spike A, compute: worklets worker runtime runs core `musicDashboard` and `videoDashboard` over a 120k-row synthetic set on a low-end Android (4GB RAM). Record cold and warm timings and JS-thread long tasks. Bundle Mode only on a clear pass; otherwise fallback B (§2.3).
 - [ ] Spike B, storage: 120k rows load path, pack (native read + copy + decode in worker) vs SQLite read + copy. Also test whether the worker runtime can open SQLite directly. Packs unless SQLite is clearly faster from the worker.
-- [ ] Spike C, charts: Skia stacked area (9 series × 60 months) with scrub at 60fps; world map with 180 country paths plus pinch zoom.
+- [x] Spike C, charts: Skia stacked area (9 series × 60 months) with scrub at 60fps; world map with 180 country paths plus pinch zoom. (evidence: dev route `apps/mobile/app/dev/charts.tsx`, commit `feat(mobile): add dev-only Skia charts spike screen (M0 spike C)`; numbers in §13. Selected: Skia + victory-native. Caveat: measured on the Pixel_10_Pro emulator only; human: re-measure on a real low-end Android)
 - [ ] Spike D, ingestion memory: streaming split of a 100MB synthetic export on the 4GB Android without OOM.
-- [ ] Spike E, styling: Uniwind with the token package on a clear pass, otherwise `StyleSheet`.
+- [x] Spike E, styling: Uniwind with the token package on a clear pass, otherwise `StyleSheet`. (evidence: Uniwind 1.14.1 trial rendered on Android but was not a clear pass, see §13; trial reverted, not committed. Selected: `StyleSheet` + tokens)
 - [ ] Spikes A-E also produce an EAS iOS Simulator build, to prove each library compiles for iOS.
 - [ ] **Checkpoint:** a measurements table appended to this doc, with the option each spike selected under the spike rule (§1).
 
@@ -467,13 +467,13 @@ Estimates are focused days for one developer.
 - [ ] **Checkpoint:** `bun run check`, `typecheck`, `test`, `build`, `test:e2e` green; `bun run golden` reports identical analytics output; the Pages deploy serves the site at its base path (`/Musalytics/` once PR 3 lands), deep links included. (local part done: all five gates green, golden PASS 146/146 vs `main`, local preview serves base path and deep links. human: the live Pages deploy)
 
 ### Phase M2 - Mobile shell (4-5 days)
-- [ ] `apps/mobile` on Expo SDK 58 with Expo Router; NativeTabs (Music, Videos, Map, Library); stacks; Settings route.
-- [ ] Token package wired; Geist and Geist Mono; dark canvas; SF Symbols / Material Symbols; brand components (Card, StatTile, Pill, ListRow, Skeleton, EmptyState).
-- [ ] App icon (new brand mark), Liquid Glass icon variants, Android adaptive + monochrome icon, splash.
-- [ ] Edge-to-edge, predictive back check, iOS scene lifecycle (required by the iOS 27 SDK), safe areas, max content width on tablets.
-- [ ] Development build through EAS on a physical Android device; iOS Simulator build through EAS.
-- [ ] CI: `mobile` job (Biome, `tsc`, Jest via `jest-expo`, Android build, iOS Simulator build) in `ci.yml`.
-- [ ] **Checkpoint:** dev build installs on the Android phone; tabs, headers and sheets look native; empty states render; iOS Simulator build succeeds; CI green.
+- [x] `apps/mobile` on Expo SDK 58 with Expo Router; NativeTabs (Music, Videos, Map, Library); stacks; Settings route. (evidence: commit `feat(mobile): add Expo SDK 58 shell with native tabs and brand components`; expo 58.1.2, RN 0.88.2, expo-router 58.0.35, `expo-dev-client`; routes in `apps/mobile/app`, one native stack per tab, Settings and `artist/[key]` as form sheets; the Settings Developer footer renders `formatDuration` from `@musalytics/core`, proving core imports at runtime. Deviation: React moved to 19.3.0 across the workspace, required by RN 0.88; single-react check green. Android verified; iOS in M11)
+- [x] Token package wired; Geist and Geist Mono; dark canvas; SF Symbols / Material Symbols; brand components (Card, StatTile, Pill, ListRow, Skeleton, EmptyState). (evidence: `apps/mobile/src/theme` re-exports `@musalytics/tokens`; Geist / Geist Mono via `@expo-google-fonts` loaded with `useFonts` behind the splash (runtime load, not the config plugin); `expo-symbols` with SF + Material names; components in `apps/mobile/src/components` with 7 RNTL tests; gallery at `musalytics://dev/components`; empty states on all four tabs, Takeout explainer on Music and Library. Android verified; iOS in M11)
+- [x] App icon (new brand mark), Liquid Glass icon variants, Android adaptive + monochrome icon, splash. (evidence: commit `feat(mobile): add brand mark, app icons and splash`; SVG sources in `apps/mobile/assets/brand`, PNGs from `bun run icons`; iOS light / dark / tinted icon PNGs in `app.json`; adaptive foreground + monochrome layers; `expo-splash-screen` on `#0a0a0a`. Deviation: no Icon Composer `.icon` file (needs a Mac; human: author it in M11). Android verified; iOS in M11)
+- [x] Edge-to-edge, predictive back check, iOS scene lifecycle (required by the iOS 27 SDK), safe areas, max content width on tablets. (evidence: prebuild sets `edgeToEdgeEnabled=true`; `predictiveBackGestureEnabled: true` in `app.json`, back gesture closes sheets and stacks on the emulator; the SDK 58 prebuild template already ships the scene manifest, so no extra config; `Screen` uses automatic content insets and a centered 640px column. Android verified; iOS in M11)
+- [ ] Development build through EAS on a physical Android device; iOS Simulator build through EAS. (done: `apps/mobile/eas.json` with development, development-simulator, preview and production profiles; a local Gradle debug build installs and runs on the Pixel_10_Pro emulator. human: `eas login`, `eas init`, then `eas build --profile development --platform android` on a phone and `eas build --profile development-simulator --platform ios`)
+- [x] CI: `mobile` job (Biome, `tsc`, Jest via `jest-expo`, Android build, iOS Simulator build) in `ci.yml`. (evidence: commit `ci(mobile): add EAS profiles and mobile CI jobs`; `mobile` job on ubuntu runs `tsc`, Jest, prebuild and `assembleDebug`; `ios` job on macOS runs prebuild and an unsigned `xcodebuild` for the Simulator; both gated by a path filter. Biome already covers `apps/mobile` through the root `check` job. Not run on GitHub yet, see the checkpoint)
+- [ ] **Checkpoint:** dev build installs on the Android phone; tabs, headers and sheets look native; empty states render; iOS Simulator build succeeds; CI green. (done on the emulator: dev build installs, Material tab bar with labels, stack headers, Settings and artist form sheets, empty states on all four tabs, screenshots taken. human: install on a physical phone, push the branch so the `mobile` and `ios` CI jobs run)
 
 ### Phase M3 - Engine: storage + worker (4-5 days)
 - [ ] SQLite schema v1 + migrations; prefs; dataset pack codec with round-trip and golden tests in core.
@@ -630,3 +630,24 @@ Every v0.1 open question, with its final answer. Nothing here is open.
 - [expo-quick-actions](https://www.npmjs.com/package/expo-quick-actions), [react-native-android-widget (Expo)](https://saleksovski.github.io/react-native-android-widget/docs/tutorial/register-widget-expo)
 - Apple [BGContinuedProcessingTask](https://developer.apple.com/tutorials/data/documentation/backgroundtasks/bgcontinuedprocessingtask.md) and [developer forum reports](https://developer.apple.com/forums/thread/805554)
 - Android [progress-centric notifications](https://developer.android.com/about/versions/16/features/progress-centric-notifications), [Live Updates](https://developer.android.com/develop/ui/compose/notifications/live-update)
+
+---
+
+## 13. M0 measurements
+
+Measured 2026-12-10 on the `Pixel_10_Pro` emulator (Android 17, x86_64 debug dev build, Metro attached). Debug builds and emulator GPU and input injection both cost frames, so these numbers are a floor, not a verdict. Real-device numbers are still owed (human). Frame timing comes from a `useFrameCallback` meter on the spike screen (`musalytics://dev/charts`).
+
+| Spike | Scenario | Result | Selected |
+| --- | --- | --- | --- |
+| C, charts | Idle, stacked area + map mounted | 56-58 fps | |
+| C, charts | Stacked area, 9 series × 60 months, long-press scrub (activates after 250ms) | avg 56-58 fps, worst 1s window 54-56 fps, 4-6% of frames over 25ms | Skia + victory-native |
+| C, charts | World map, 176 country paths (`geoEqualEarth`), pinch ×3, pan, pinch 0.5 | avg 43-46 fps, worst 1s window 39-42 fps, 25-28% of frames over 25ms | Skia; recheck on a device in M7 |
+| C, charts | Same map, all countries merged into one path (2 draws) | avg 46 fps, worst 1s window 41-43 fps | No real gain, so the cost is not path count |
+| E, styling | Uniwind 1.14.1 + Tailwind 4.3.3 in the dev build | Renders correctly on Android in the monorepo; +217 modules (2466 to 2683); `@theme` had to be hand-copied from tokens; Jest needs a CSS mapper and sees no class styles | `StyleSheet` + tokens (not a clear pass) |
+
+Notes:
+
+- The scrub drag in the test ran vertically at a fixed x, because the device tool drags between element centers. The long press activated and the tooltip moved ("Last scrubbed month 31 of 60"), but a horizontal scrub was not measured.
+- `world-atlas` 110m has 177 countries; `@musalytics/core/lib/geo` drops Antarctica, so the map draws 176.
+- Deviation: victory-native 44 peers on `react-native-skia` (the renamed Skia package), not `@shopify/react-native-skia`, so the app uses `react-native-skia` 2.15.7 instead of the 2.14.0 that Expo SDK 58 lists.
+- Windows-only build note: the Android SDK CMake 3.22.1 ships ninja 1.10.2, which fails on the long isolated-install paths ("build.ninja still dirty after 100 tries"). Point `cmake.dir` in `apps/mobile/android/local.properties` at CMake 4.1.2 and set `CMAKE_POLICY_VERSION_MINIMUM=3.5`. CI on Linux does not need this.
