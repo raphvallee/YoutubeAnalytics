@@ -15,6 +15,7 @@ export const PLOT_LEFT = 40;
 const PLOT_RIGHT = 6;
 const PLOT_TOP = 6;
 const PLOT_BOTTOM = 18;
+const X_LABEL_WIDTH = 60;
 
 export interface PlotSize {
 	width: number;
@@ -118,7 +119,13 @@ export function PlotFrame({
 							key={`${l.x}-${l.text}`}
 							variant="caption"
 							numberOfLines={1}
-							style={[styles.xLabel, { left: PLOT_LEFT + l.x - 30 }]}
+							style={[
+								styles.xLabel,
+								// Keep an edge label ("Dec 2025") inside the card.
+								{
+									left: Math.min(PLOT_LEFT + l.x - 30, width - X_LABEL_WIDTH),
+								},
+							]}
 						>
 							{l.text}
 						</AppText>
@@ -155,7 +162,7 @@ const styles = StyleSheet.create({
 	xLabel: {
 		position: "absolute",
 		bottom: 0,
-		width: 60,
+		width: X_LABEL_WIDTH,
 		textAlign: "center",
 		color: palette.chart.tick,
 	},

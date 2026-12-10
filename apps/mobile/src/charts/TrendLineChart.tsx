@@ -21,16 +21,22 @@ import { useScrub } from "./useScrub";
 
 const BLUE = palette.series[0];
 
+/** What a line needs: a bucket key and its count (music and video trends). */
+type TrendPoint = Pick<SeriesPoint, "key" | "plays">;
+
 export const TrendLineChart = memo(function TrendLineChart({
 	data,
 	compareData,
 	compareLabel = "Snapshot",
+	seriesLabel = "Current",
 	height = 180,
 	accessibilityLabel,
 }: {
-	data: SeriesPoint[];
-	compareData?: SeriesPoint[];
+	data: TrendPoint[];
+	compareData?: TrendPoint[];
 	compareLabel?: string;
+	/** Tooltip name of the main line ("Views" on the Videos tab). */
+	seriesLabel?: string;
 	height?: number;
 	accessibilityLabel: string;
 }) {
@@ -83,7 +89,12 @@ export const TrendLineChart = memo(function TrendLineChart({
 		),
 	);
 	const keys = useMemo(() => data.map((p) => p.key), [data]);
-	const labelIdx = useMemo(() => xLabelIndices(keys, 5), [keys]);
+	// One label per ~80pt, so week labels ("W22 2025") never collide.
+	const maxLabels = Math.max(2, Math.min(5, Math.floor(plot.width / 80)));
+	const labelIdx = useMemo(
+		() => xLabelIndices(keys, maxLabels),
+		[keys, maxLabels],
+	);
 	const multiYear = new Set(keys.map((k) => k.slice(0, 4))).size > 1;
 	const i = scrub.index;
 
@@ -113,7 +124,7 @@ export const TrendLineChart = memo(function TrendLineChart({
 							title={formatBucketKey(keys[i] ?? "")}
 							rows={[
 								{
-									label: "Current",
+									label: seriesLabel,
 									value: formatCount(data[i]?.plays ?? 0),
 									color: BLUE,
 								},
