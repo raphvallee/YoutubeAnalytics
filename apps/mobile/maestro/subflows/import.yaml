@@ -1,0 +1,9 @@
+# Confirm the staged batch and wait for the report.
+appId: io.github.raphvallee.musalytics
+---
+- tapOn:
+    id: "import-confirm"
+- extendedWaitUntil:
+    visible:
+      id: "import-report"
+    timeout: 60000

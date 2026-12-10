@@ -1,0 +1,24 @@
+# Web worker zero-row guard: a batch with no history rows writes nothing.
+appId: io.github.raphvallee.musalytics
+name: Example data loads, then a history-free batch is refused
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: "Load example"
+- extendedWaitUntil:
+    visible: "Dataset replaced"
+    timeout: 60000
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-liked-music-fixture.csv
+      BUTTON: "Choose files"
+- tapOn:
+    id: "import-mode-replace"
+- tapOn:
+    id: "import-confirm"
+- tapOn: "REPLACE"
+- extendedWaitUntil:
+    visible:
+      id: "import-error"
+    timeout: 30000
+- assertVisible: '(?s)No watch-history rows found. Nothing was imported..*'

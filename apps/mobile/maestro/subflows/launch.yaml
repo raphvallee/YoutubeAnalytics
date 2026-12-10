@@ -1,0 +1,31 @@
+# Fresh app (cleared data), JS loaded, on the Library tab. In a dev build the
+# launcher lists the running Metro server: pick it. Release builds go
+# straight to the app.
+appId: io.github.raphvallee.musalytics
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Library|Development Build"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Development Build"
+    commands:
+      - tapOn: "http://.*:8081"
+      - extendedWaitUntil:
+          visible: "Library|Continue"
+          timeout: 90000
+      # First run of the dev menu shows an onboarding sheet.
+      - tapOn:
+          text: "Continue"
+          optional: true
+      - pressKey: back
+- extendedWaitUntil:
+    visible: "Library"
+    timeout: 60000
+- tapOn: "Library"
+- extendedWaitUntil:
+    visible:
+      id: "library-screen"
+    timeout: 20000

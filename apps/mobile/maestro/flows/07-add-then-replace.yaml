@@ -1,0 +1,48 @@
+# Playwright: "a Takeout folder can be dropped whole" and "add mode keeps the
+# earlier export; replace mode discards it". Plus: re-import changes nothing.
+appId: io.github.raphvallee.musalytics
+name: Add keeps, re-import changes nothing, Replace discards after a confirm
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-search-history-fixture.json
+      BUTTON: "Add files"
+- runFlow: ../subflows/import.yaml
+- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"
+- assertVisible: "Date range, .* · 1 file imported"
+# Second export, Add (the default).
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture-second-export.json
+- assertVisible: "Add to imported data, Keeps the 9 streams you already have"
+- runFlow: ../subflows/import.yaml
+- assertVisible: "Imported dataset, 11 streams.*"
+# The same export again: nothing new.
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture-second-export.json
+- runFlow: ../subflows/import.yaml
+- assertVisible: "Imported dataset, 11 streams.*"
+# Replace: remembered choice, snapshot, destructive dialog.
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture-second-export.json
+- tapOn:
+    id: "import-mode-replace"
+- tapOn:
+    id: "import-confirm"
+- assertVisible: "Replace the current dataset?"
+- tapOn: "REPLACE"
+- extendedWaitUntil:
+    visible: "Dataset replaced"
+    timeout: 60000
+- assertVisible: "Imported dataset, 2 streams.*"

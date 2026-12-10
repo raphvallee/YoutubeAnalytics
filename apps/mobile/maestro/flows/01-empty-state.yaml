@@ -1,0 +1,9 @@
+# Playwright: "empty state shows the import pointer".
+appId: io.github.raphvallee.musalytics
+name: Empty state shows the Takeout explainer
+---
+- runFlow: ../subflows/launch.yaml
+- assertVisible: "Bring your YouTube history"
+- assertVisible: "Open takeout.google.com"
+- assertVisible: "Choose files"
+- assertVisible: "Load example"

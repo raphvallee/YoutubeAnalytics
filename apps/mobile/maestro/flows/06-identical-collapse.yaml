@@ -1,0 +1,19 @@
+# Playwright: "identical bytes are collapsed instead of numbered".
+appId: io.github.raphvallee.musalytics
+name: Identical bytes collapse into one row
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-copy-takeout-fixture.json
+      BUTTON: "Add files"
+- assertVisible: "Ignored 1 identical file already in this batch: e2e-copy-takeout-fixture.json."
+- assertVisible: "1 history file"
+- tapOn: "Remove e2e-takeout-fixture.json from this batch"
+- assertNotVisible: "Ready to import"
+- assertNotVisible: "Ignored 1 identical file.*"

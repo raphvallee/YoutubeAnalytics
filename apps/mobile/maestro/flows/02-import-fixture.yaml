@@ -1,0 +1,22 @@
+# Playwright: "import fixture, then music + video pages render data".
+# 12 fixture rows: 1 search row and 1 broken-time row dropped, 1 duplicate.
+appId: io.github.raphvallee.musalytics
+name: Import the fixture, then visit every tab
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+- assertVisible: "1 history file"
+- assertVisible: "Watch history - 11 sampled entries match Takeout history."
+- runFlow: ../subflows/import.yaml
+- assertVisible: "Added to dataset"
+- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"
+- tapOn: "Music"
+- assertVisible:
+    id: "music-screen"
+- tapOn: "Videos"
+- tapOn: "Map"
+- tapOn: "Library"
+- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"

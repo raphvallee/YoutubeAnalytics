@@ -1,0 +1,12 @@
+# Maestro workspace for the import flows (docs/MOBILE.md §8). Ports of the
+# Playwright import specs in apps/web/tests/e2e/smoke.spec.ts, on the same
+# small fixtures. Run from the repo root:
+#
+#   bash apps/mobile/maestro/push-fixtures.sh          # once per device
+#   maestro test apps/mobile/maestro                   # every flow
+#
+# Dev builds load JS from Metro: start it (`bun run start` in apps/mobile,
+# `adb reverse tcp:8081 tcp:8081`) and the launch subflow opens the dev client
+# URL. Release builds ignore that link.
+flows:
+  - flows/*.yaml

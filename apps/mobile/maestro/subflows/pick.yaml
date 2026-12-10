@@ -1,0 +1,41 @@
+# Pick one file in the system picker (DocumentsUI), from Downloads or a
+# subfolder of it. The caller has already tapped a button that opens the
+# picker. Env: FILE (name shown in the picker), FOLDER (optional).
+appId: io.github.raphvallee.musalytics
+---
+- extendedWaitUntil:
+    visible: "Show roots"
+    timeout: 15000
+- tapOn: "Show roots"
+- extendedWaitUntil:
+    visible: "Downloads"
+    timeout: 5000
+- tapOn: "Downloads"
+- waitForAnimationToEnd
+# The drawer sometimes swallows the first tap while it is still opening, so
+# the picker stays on Recent. Open it again in that case.
+- runFlow:
+    when:
+      visible: "Recent"
+    commands:
+      - tapOn: "Show roots"
+      - extendedWaitUntil:
+          visible: "Downloads"
+          timeout: 5000
+      - tapOn: "Downloads"
+      - waitForAnimationToEnd
+- runFlow:
+    when:
+      true: ${FOLDER != null && FOLDER != ""}
+    commands:
+      - scrollUntilVisible:
+          element: ${FOLDER}
+          direction: DOWN
+      - tapOn: ${FOLDER}
+- scrollUntilVisible:
+    element: ${FILE + ".*"}
+    direction: DOWN
+- tapOn: ${FILE + ".*"}
+- extendedWaitUntil:
+    visible: "Ready to import"
+    timeout: 15000
