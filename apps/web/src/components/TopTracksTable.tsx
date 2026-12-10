@@ -1,7 +1,7 @@
+import { estSeconds, type TrackAgg } from "@musalytics/core/analytics/queries";
+import { formatDuration } from "@musalytics/core/lib/format";
 import { memo } from "react";
-import { estSeconds, type TrackAgg } from "@/analytics/queries";
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
-import { formatDuration } from "@/lib/format";
 
 export const TopTracksTable = memo(function TopTracksTable({
 	tracks,

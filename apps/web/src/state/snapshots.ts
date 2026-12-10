@@ -1,6 +1,9 @@
+import type {
+	DatasetSnapshot,
+	StreamRecord,
+} from "@musalytics/core/model/types";
 import { create } from "zustand";
 import { deleteSnapshot, listSnapshots, saveSnapshot } from "@/db/db";
-import type { DatasetSnapshot, StreamRecord } from "@/db/types";
 
 interface SnapshotsState {
 	list: DatasetSnapshot[];

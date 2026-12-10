@@ -1,8 +1,8 @@
+import { resetSeriesColors } from "@musalytics/core/lib/palette";
+import type { DatasetMeta, StreamRecord } from "@musalytics/core/model/types";
 import { create } from "zustand";
 import { invalidateAnalytics } from "@/analytics/analyticsClient";
 import { getDatasetMeta, loadAllStreams } from "@/db/db";
-import type { DatasetMeta, StreamRecord } from "@/db/types";
-import { resetSeriesColors } from "@/lib/palette";
 
 interface DatasetState {
 	status: "idle" | "loading" | "ready";

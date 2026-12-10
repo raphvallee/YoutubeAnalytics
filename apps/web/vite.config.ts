@@ -19,5 +19,7 @@ export default defineConfig({
 	test: {
 		environment: "node",
 		include: ["src/**/*.test.ts"],
+		// Lets `index.css?raw` load as text (the tokens test reads it).
+		css: { include: [/index\.css/] },
 	},
 });

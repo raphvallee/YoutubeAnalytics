@@ -1,4 +1,3 @@
-import Dexie, { type EntityTable } from "dexie";
 import {
 	type ArtistOrigin,
 	DATASET_SCHEMA_VERSION,
@@ -7,7 +6,9 @@ import {
 	type LikedTrack,
 	type SnapshotData,
 	type StreamRecord,
-} from "./types";
+} from "@musalytics/core/model/types";
+import Dexie, { type EntityTable } from "dexie";
+import { newId } from "@/lib/ports";
 
 /**
  * Persistence layer - docs/BLUEPRINT.md §2.2.
@@ -293,7 +294,7 @@ export async function saveSnapshot(
 	records: StreamRecord[],
 ): Promise<DatasetSnapshot> {
 	const meta: DatasetSnapshot = {
-		id: crypto.randomUUID(),
+		id: newId(),
 		name,
 		createdAt: Date.now(),
 		rowCount: records.length,

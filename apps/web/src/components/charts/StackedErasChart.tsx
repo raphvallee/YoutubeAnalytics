@@ -1,3 +1,5 @@
+import type { StackRow } from "@musalytics/core/analytics/queries";
+import { OTHER_COLOR, seriesColor } from "@musalytics/core/lib/palette";
 import { memo, useMemo, useState } from "react";
 import {
 	Area,
@@ -8,8 +10,6 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import type { StackRow } from "@/analytics/queries";
-import { OTHER_COLOR, seriesColor } from "@/lib/palette";
 import { ChartTooltip } from "./ChartTooltip";
 
 const AXIS_STYLE = { fontSize: 11, fill: "#898781" } as const;

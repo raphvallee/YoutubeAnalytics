@@ -13,12 +13,13 @@
 		"typecheck": "bun run --filter '*' typecheck",
 		"test": "bun run --filter '*' test",
 		"test:e2e": "bun run --filter @musalytics/web test:e2e",
-		"golden:setup": "bun run --filter @musalytics/web golden:setup",
-		"golden": "bun run --filter @musalytics/web golden",
-		"bench:ab": "bun run --filter @musalytics/web bench:ab",
+		"golden:setup": "bun run --filter @musalytics/core golden:setup",
+		"golden": "bun run --filter @musalytics/core golden",
+		"bench:ab": "bun run --filter @musalytics/core bench:ab",
 		"lint": "biome lint .",
-		"check": "biome check .",
-		"format": "biome format --write ."
+		"check": "biome check . && bun scripts/check-single-react.ts",
+		"format": "biome format --write .",
+		"check:react": "bun scripts/check-single-react.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.12"

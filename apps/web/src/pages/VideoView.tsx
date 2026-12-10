@@ -1,7 +1,8 @@
+import { autoBucket } from "@musalytics/core/analytics/buckets";
+import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import { SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
-import { autoBucket } from "@/analytics/buckets";
-import type { RequestFor } from "@/analytics/protocol";
 import { ChannelLeaderboard } from "@/components/ChannelLeaderboard";
 import { ChartCard } from "@/components/ChartCard";
 import { BarsChart } from "@/components/charts/BarsChart";
@@ -10,7 +11,6 @@ import { TrendLineChart } from "@/components/charts/TrendLineChart";
 import { LoadingDataset } from "@/components/LoadingDataset";
 import { SkeletonText } from "@/components/SkeletonText";
 import { RangeLabel, TimeFilterToolbar } from "@/components/TimeFilterToolbar";
-import { SERIES_COLORS } from "@/lib/palette";
 import { useDatasetStore } from "@/state/dataset";
 import { resolveRange, useFilterStore } from "@/state/filters";
 import { useAnalytics } from "@/state/useAnalytics";

@@ -25,7 +25,7 @@ import type {
 	AnalyticsResponseMessage,
 	RequestFor,
 	ResultFor,
-} from "./protocol";
+} from "@musalytics/core/analytics/protocol";
 
 /** Results kept in memory. Small: one entry per range the user visited. */
 const CACHE_LIMIT = 24;

@@ -112,20 +112,21 @@ Every response is cached in IndexedDB with a 6-month refresh window, so ordinary
 ## Project structure
 
 ```
-apps/web/      the website (@musalytics/web), a Vite + React SPA
+apps/web/        the website (@musalytics/web), a Vite + React SPA
   src/
-    analytics/   pure aggregation functions (queries, dashboard, heatmap, eras, likes) + the worker that runs them off the UI thread
+    analytics/   the worker that runs core analytics off the UI thread + its client
     components/  shadcn wrappers, ChartCard, TimeFilterToolbar, leaderboards, SnapshotManager, LikesUpload
     db/          Dexie schema + dataset, likes, and snapshot CRUD
-    ingestion/   worker + detect + normalize + titleParse + prefixes + likesParse
-    lib/         format, palette, storage, iso, geo, geocode, mbArtist, musicbrainz, heat, mapZoom
+    ingestion/   ingestion worker + client
+    lib/         storage probe, web port adapters (SHA-1, file bytes, prefs, ids)
     pages/       ImportView, MusicView, VideoView, MapWorldView (react-router routes)
     state/       zustand stores (dataset, filters, likes, snapshots, origins) + useAnalytics hook
-    types/       shared type definitions
-    test/fixtures/ sliced real-file fixtures
-  scripts/       golden-output differ + A/B perf harness for optimization work
   tests/e2e/     Playwright smoke tests
-docs/          BLUEPRINT.md (web design doc), MOBILE.md (mobile plan), mockups
+packages/core/   platform-free logic shared with the mobile app (@musalytics/core)
+  src/           analytics, ingestion (detect, normalize, titleParse, likesParse), lib, model types, ports
+  scripts/       golden-output differ, A/B perf harness, real-data verify scripts
+packages/tokens/ design tokens (colors, radius, palette) for web and mobile
+docs/            BLUEPRINT.md (web design doc), MOBILE.md (mobile plan), mockups
 ```
 
 ---

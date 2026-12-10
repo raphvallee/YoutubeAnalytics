@@ -1,4 +1,4 @@
-import type { ReleaseAgg } from "@/analytics/releases";
+import type { ReleaseAgg } from "@musalytics/core/analytics/releases";
 
 /**
  * Released ranked by plays. Unresolved "Release - Topic" channelIds are hidden.

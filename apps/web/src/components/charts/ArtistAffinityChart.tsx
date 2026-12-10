@@ -1,3 +1,4 @@
+import type { SeriesPoint } from "@musalytics/core/analytics/queries";
 import { memo } from "react";
 import {
 	Area,
@@ -9,7 +10,6 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import type { SeriesPoint } from "@/analytics/queries";
 import { ChartTooltip } from "./ChartTooltip";
 
 const AXIS_STYLE = { fontSize: 11, fill: "#898781" } as const;

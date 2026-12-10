@@ -4,7 +4,7 @@
  * parse → normalize → dedupe → persist. Never touches the UI thread.
  * Dexie runs here too: IndexedDB is available in dedicated workers.
  *
- * Files are routed by content (see `./detect.ts`), never by filename: a
+ * Files are routed by content (see `@musalytics/core/ingestion/detect`), never by filename: a
  * Takeout folder holds `watch-history.json`, `search-history.json`,
  * `subscriptions.json` and `playlists/liked-music.csv` side by side, and users
  * rename the history parts themselves. Each file gets a verdict and the run
@@ -13,21 +13,27 @@
  */
 
 import {
+	classifyTakeoutText,
+	type FileVerdict,
+	signatureOf,
+} from "@musalytics/core/ingestion/detect";
+import { parseLikesFile } from "@musalytics/core/ingestion/likesParse";
+import {
+	type NormalizeStats,
+	normalizeBatch,
+	type RawTakeoutEntry,
+} from "@musalytics/core/ingestion/normalize";
+import type { IngestPhase } from "@musalytics/core/ingestion/progressText";
+import type { LikedTrack } from "@musalytics/core/model/types";
+import {
 	type CommitOptions,
 	commitDataset,
 	type IngestStats,
 	type IngestSummary,
 } from "@/db/db";
-import type { LikedTrack } from "@/db/types";
-import { classifyTakeoutText, type FileVerdict, signatureOf } from "./detect";
-import { parseLikesFile } from "./likesParse";
-import {
-	type NormalizeStats,
-	normalizeBatch,
-	type RawTakeoutEntry,
-} from "./normalize";
+import { blobByteSource, sha1Hex } from "@/lib/ports";
 
-export type IngestPhase = "read" | "normalize" | "persist";
+export type { IngestPhase };
 
 export type IngestRequest =
 	| { type: "ingest"; files: File[]; options: CommitOptions }
@@ -65,7 +71,7 @@ async function classify(
 	post({ type: "progress", phase: "read", fileIndex: index, fileCount: count });
 	const [head, signature] = await Promise.all([
 		headOf(file),
-		signatureOf(file),
+		signatureOf(blobByteSource(file), sha1Hex),
 	]);
 	return classifyTakeoutText(head, file.name, file.size, signature);
 }
@@ -161,7 +167,7 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 			}
 
 			totalEntries += entries.length;
-			const kept = await normalizeBatch(entries, existingIds, stats);
+			const kept = await normalizeBatch(entries, existingIds, stats, sha1Hex);
 			allRecords = allRecords.concat(kept);
 			verdicts.push({
 				...verdict,

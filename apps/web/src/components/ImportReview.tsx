@@ -1,5 +1,8 @@
+import {
+	type FileVerdict,
+	tallyVerdicts,
+} from "@musalytics/core/ingestion/detect";
 import { Button } from "@/components/ui/button";
-import { type FileVerdict, tallyVerdicts } from "@/ingestion/detect";
 import { formatBytes } from "@/lib/storage";
 
 export type ImportMode = "add" | "replace";

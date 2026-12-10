@@ -23,9 +23,6 @@
  * arriving during it are answered against the new copy.
  */
 
-import { loadAllLikes, loadAllStreams, loadSnapshotRecords } from "@/db/db";
-import type { LikedTrack, StreamRecord } from "@/db/types";
-import { resetTrackKeyMemo } from "@/ingestion/titleParse";
 import {
 	artistDashboard,
 	compareBundle,
@@ -33,12 +30,15 @@ import {
 	musicDashboard,
 	originPlays,
 	videoDashboard,
-} from "./dashboard";
+} from "@musalytics/core/analytics/dashboard";
 import type {
 	AnalyticsInbound,
 	AnalyticsRequest,
 	AnalyticsResponseMessage,
-} from "./protocol";
+} from "@musalytics/core/analytics/protocol";
+import { resetTrackKeyMemo } from "@musalytics/core/ingestion/titleParse";
+import type { LikedTrack, StreamRecord } from "@musalytics/core/model/types";
+import { loadAllLikes, loadAllStreams, loadSnapshotRecords } from "@/db/db";
 
 let records: StreamRecord[] = [];
 let likes: LikedTrack[] = [];

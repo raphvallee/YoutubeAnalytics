@@ -1,8 +1,9 @@
-import { geoEqualEarth, geoPath } from "d3-geo";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SkeletonText } from "@/components/SkeletonText";
-import { worldFeatures } from "@/lib/geo";
-import { HEAT_RAMP, heatIntensities, rampColor } from "@/lib/heat";
+import { worldFeatures } from "@musalytics/core/lib/geo";
+import {
+	HEAT_RAMP,
+	heatIntensities,
+	rampColor,
+} from "@musalytics/core/lib/heat";
 import {
 	clampView,
 	INITIAL_VIEW,
@@ -10,8 +11,11 @@ import {
 	MAP_W,
 	type MapView,
 	zoomAtPoint,
-} from "@/lib/mapZoom";
-import { SERIES_COLORS } from "@/lib/palette";
+} from "@musalytics/core/lib/mapZoom";
+import { SERIES_COLORS } from "@musalytics/core/lib/palette";
+import { geoEqualEarth, geoPath } from "d3-geo";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SkeletonText } from "@/components/SkeletonText";
 
 /**
  * World map of artist origins (Phase 7). Bundled Natural Earth 110m

@@ -1,8 +1,8 @@
+import type { ArtistDelta } from "@musalytics/core/analytics/compare";
+import { type ArtistAgg, estSeconds } from "@musalytics/core/analytics/queries";
+import { formatDuration } from "@musalytics/core/lib/format";
 import { memo } from "react";
-import type { ArtistDelta } from "@/analytics/compare";
-import { type ArtistAgg, estSeconds } from "@/analytics/queries";
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
-import { formatDuration } from "@/lib/format";
 
 /**
  * Ranked favorite artists. Row click opens the artist profile drawer.

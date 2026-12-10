@@ -1,4 +1,9 @@
 import "fake-indexeddb/auto";
+import type {
+	ArtistOrigin,
+	LikedTrack,
+	StreamRecord,
+} from "@musalytics/core/model/types";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	allArtistOrigins,
@@ -15,7 +20,6 @@ import {
 	replaceDataset,
 	saveSnapshot,
 } from "./db";
-import type { ArtistOrigin, LikedTrack, StreamRecord } from "./types";
 
 function rec(overrides: Partial<StreamRecord>): StreamRecord {
 	return {

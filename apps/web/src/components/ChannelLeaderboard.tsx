@@ -1,5 +1,5 @@
+import type { ChannelAgg } from "@musalytics/core/analytics/youtube";
 import { memo } from "react";
-import type { ChannelAgg } from "@/analytics/youtube";
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
 
 /** YouTube channel leaderboard with share bars and first-watch dates. */

@@ -1,4 +1,4 @@
-import { OTHER_COLOR } from "@/lib/palette";
+import { OTHER_COLOR } from "@musalytics/core/lib/palette";
 
 export interface TooltipEntry {
 	name: string;

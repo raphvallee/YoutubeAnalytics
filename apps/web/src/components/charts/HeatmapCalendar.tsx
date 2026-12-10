@@ -1,6 +1,6 @@
+import type { Calendar, HeatCell } from "@musalytics/core/analytics/heatmap";
 import { format } from "date-fns";
 import { memo, useMemo, useState } from "react";
-import type { Calendar, HeatCell } from "@/analytics/heatmap";
 
 /**
  * Watch-time heatmap calendar (Phase 6): GitHub-style month columns, Mon-first.

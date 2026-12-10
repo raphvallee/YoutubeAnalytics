@@ -1,3 +1,6 @@
+import { disambiguateNames } from "@musalytics/core/ingestion/detect";
+import { progressText } from "@musalytics/core/ingestion/progressText";
+import type { DatasetMeta } from "@musalytics/core/model/types";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -10,15 +13,13 @@ import { OriginLookupCard } from "@/components/OriginLookupCard";
 import { SnapshotManager } from "@/components/SnapshotManager";
 import { Button } from "@/components/ui/button";
 import { clearDataset, getDatasetMeta } from "@/db/db";
-import type { DatasetMeta } from "@/db/types";
-import { disambiguateNames } from "@/ingestion/detect";
 import {
 	classifyFiles,
 	type IngestProgress,
 	type IngestResult,
 	ingestFiles,
 } from "@/ingestion/ingestClient";
-import { progressText } from "@/ingestion/progressText";
+import { webPrefs } from "@/lib/ports";
 import {
 	formatBytes,
 	getStorageEstimate,
@@ -34,7 +35,7 @@ const MODE_KEY = "import-mode";
 /** Remembered so a user layering exports is not asked on every drop. */
 function loadMode(): ImportMode {
 	try {
-		return localStorage.getItem(MODE_KEY) === "replace" ? "replace" : "add";
+		return webPrefs.get(MODE_KEY) === "replace" ? "replace" : "add";
 	} catch {
 		return "add";
 	}
@@ -138,7 +139,7 @@ export default function ImportView() {
 	const chooseMode = useCallback((next: ImportMode) => {
 		setMode(next);
 		try {
-			localStorage.setItem(MODE_KEY, next);
+			webPrefs.set(MODE_KEY, next);
 		} catch {
 			// private mode / storage disabled - the choice just is not remembered
 		}

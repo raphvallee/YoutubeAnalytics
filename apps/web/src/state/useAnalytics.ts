@@ -18,17 +18,17 @@
  *   past is ignored rather than set.
  */
 
+import type {
+	AnalyticsRequest,
+	RequestFor,
+	ResultFor,
+} from "@musalytics/core/analytics/protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
 	analyticsGeneration,
 	runAnalytics,
 	subscribeAnalyticsGeneration,
 } from "@/analytics/analyticsClient";
-import type {
-	AnalyticsRequest,
-	RequestFor,
-	ResultFor,
-} from "@/analytics/protocol";
 
 export interface AnalyticsQuery<K extends AnalyticsRequest["name"]> {
 	/** The last answer for this input, or null before the first one lands. */

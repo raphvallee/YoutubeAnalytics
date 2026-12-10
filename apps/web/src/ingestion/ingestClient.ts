@@ -3,30 +3,12 @@
  * One worker per request, terminated on completion.
  */
 
+import type { FileVerdict } from "@musalytics/core/ingestion/detect";
+import type { IngestProgress } from "@musalytics/core/ingestion/progressText";
 import type { CommitOptions, IngestSummary } from "@/db/db";
-import type { FileVerdict } from "./detect";
-import type {
-	IngestPhase,
-	IngestRequest,
-	IngestResponse,
-} from "./ingestion.worker";
+import type { IngestRequest, IngestResponse } from "./ingestion.worker";
 
-export interface IngestProgress {
-	phase: IngestPhase;
-	/**
-	 * 0-based position of the file currently being handled, or null when the
-	 * phase is not about a single file (persisting). A null index is what keeps
-	 * the UI from printing a position one past the end of the batch.
-	 */
-	fileIndex: number | null;
-	fileCount: number;
-	/**
-	 * Rows in flight, and what it counts depends on the phase: for "normalize"
-	 * the rows kept from the file being parsed, for "persist" the whole batch
-	 * about to be written.
-	 */
-	rows?: number;
-}
+export type { IngestProgress };
 
 export interface IngestResult {
 	summary: IngestSummary;

@@ -1,6 +1,6 @@
+import type { LikedTrack } from "@musalytics/core/model/types";
 import { create } from "zustand";
 import { likesCount, loadAllLikes } from "@/db/db";
-import type { LikedTrack } from "@/db/types";
 
 interface LikesState {
 	count: number;

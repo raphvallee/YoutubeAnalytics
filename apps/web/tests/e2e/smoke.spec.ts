@@ -5,27 +5,33 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 
 const FIXTURE = fileURLToPath(
-	new URL("../../src/test/fixtures/takeout-fixture.json", import.meta.url),
+	new URL(
+		"../../../../packages/core/src/test/fixtures/takeout-fixture.json",
+		import.meta.url,
+	),
 );
 const SECOND_EXPORT = fileURLToPath(
 	new URL(
-		"../../src/test/fixtures/takeout-fixture-second-export.json",
+		"../../../../packages/core/src/test/fixtures/takeout-fixture-second-export.json",
 		import.meta.url,
 	),
 );
 const SEARCH_HISTORY = fileURLToPath(
 	new URL(
-		"../../src/test/fixtures/search-history-fixture.json",
+		"../../../../packages/core/src/test/fixtures/search-history-fixture.json",
 		import.meta.url,
 	),
 );
 const LIKED_CSV = fileURLToPath(
-	new URL("../../src/test/fixtures/liked-music-fixture.csv", import.meta.url),
+	new URL(
+		"../../../../packages/core/src/test/fixtures/liked-music-fixture.csv",
+		import.meta.url,
+	),
 );
 /** One watch per month for 69 months - a calendar wider than any viewport. */
 const WIDE_SPAN = fileURLToPath(
 	new URL(
-		"../../src/test/fixtures/takeout-fixture-wide-span.json",
+		"../../../../packages/core/src/test/fixtures/takeout-fixture-wide-span.json",
 		import.meta.url,
 	),
 );
@@ -79,7 +85,10 @@ function sameNamedExports(): string[] {
 		const dest = join(base, ["a", "b", "c"][i] ?? "a", "watch-history.json");
 		copyFileSync(
 			fileURLToPath(
-				new URL(`../../src/test/fixtures/${name}`, import.meta.url),
+				new URL(
+					`../../../../packages/core/src/test/fixtures/${name}`,
+					import.meta.url,
+				),
 			),
 			dest,
 		);

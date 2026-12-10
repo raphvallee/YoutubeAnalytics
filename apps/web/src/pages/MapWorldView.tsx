@@ -1,6 +1,9 @@
+import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import { isoNumeric } from "@musalytics/core/lib/iso";
+import { SERIES_COLORS } from "@musalytics/core/lib/palette";
+import type { ArtistOrigin } from "@musalytics/core/model/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import type { RequestFor } from "@/analytics/protocol";
 import { ChartCard } from "@/components/ChartCard";
 import {
 	type MapMode,
@@ -13,9 +16,6 @@ import {
 	SkeletonBar,
 	SkeletonText,
 } from "@/components/SkeletonText";
-import type { ArtistOrigin } from "@/db/types";
-import { isoNumeric } from "@/lib/iso";
-import { SERIES_COLORS } from "@/lib/palette";
 import { useDatasetStore } from "@/state/dataset";
 import { useOriginsStore } from "@/state/origins";
 import { useAnalytics } from "@/state/useAnalytics";

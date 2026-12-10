@@ -1,3 +1,4 @@
+import { OTHER_COLOR, SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { memo, useMemo } from "react";
 import {
 	CartesianGrid,
@@ -8,7 +9,6 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import { OTHER_COLOR, SERIES_COLORS } from "@/lib/palette";
 
 const AXIS_STYLE = { fontSize: 11, fill: "#898781" } as const;
 const BLUE = SERIES_COLORS[0] ?? "#3987e5";
