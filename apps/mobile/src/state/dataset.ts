@@ -1,0 +1,178 @@
+/**
+ * The mobile dataset store (docs/MOBILE.md §2.3, §2.4).
+ *
+ * Unlike the web store there is no `records` array here: the rows live only
+ * on the worker runtime. This store knows what the library is (meta, pack
+ * generation, status), loads the committed pack into the engine at startup,
+ * runs the commit protocol, and bumps the analytics generation so every
+ * `useAnalytics` re-asks.
+ */
+
+import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import { create } from "zustand";
+import { analytics } from "@/engine/client";
+import { startLongTaskMonitor } from "@/engine/longTasks";
+import { callEngine } from "@/engine/runtime";
+import type { EncodedPack } from "@/engine/worker/engineCore";
+import { commitDataset, validateOnStartup } from "@/storage/commit";
+import { openLibraryDatabase } from "@/storage/database";
+import { STREAMS } from "@/storage/packFiles";
+import { nativePackFiles } from "@/storage/packFilesNative";
+import type { SqlDb } from "@/storage/sql";
+
+export type DatasetStatus = "idle" | "loading" | "empty" | "ready" | "error";
+
+export interface LoadTimings {
+	openMs: number;
+	validateMs: number;
+	readMs: number;
+	engineMs: number;
+	totalMs: number;
+	/** Worst JS-thread stall during the load, ms. */
+	worstStallMs: number;
+	longTasks: number;
+	recovery: string;
+}
+
+interface DatasetState {
+	status: DatasetStatus;
+	meta: DatasetMeta | null;
+	/** Committed pack generation, null when the library is empty. */
+	packGeneration: number | null;
+	error: string | null;
+	lastLoad: LoadTimings | null;
+	/** Startup: validate the committed pack and hand it to the engine. */
+	load(): Promise<void>;
+	/** Re-read the library from disk (after a change made elsewhere). */
+	invalidate(): Promise<void>;
+	/**
+	 * Commit the pack the engine holds as pending (from `merge` or the dev
+	 * `synth`), then let the engine adopt it. All or nothing: on failure the
+	 * engine drops the pending rows and the previous library stays.
+	 */
+	commitPending(
+		pack: EncodedPack,
+		meta: DatasetMeta,
+		likes: LikedTrack[] | null,
+	): Promise<void>;
+}
+
+const files = nativePackFiles();
+
+async function readLikes(db: SqlDb): Promise<LikedTrack[]> {
+	const rows = await db.getAllAsync<{
+		id: string;
+		video_id: string | null;
+		title: string;
+		channel: string | null;
+		added_at: string | null;
+		source_file: string;
+	}>(
+		"SELECT id, video_id, title, channel, added_at, source_file FROM likes",
+		[],
+	);
+	return rows.map((r) => ({
+		id: r.id,
+		videoId: r.video_id,
+		title: r.title,
+		channel: r.channel,
+		addedAt: r.added_at,
+		sourceFile: r.source_file,
+	}));
+}
+
+export const useDatasetStore = create<DatasetState>((set, get) => ({
+	status: "idle",
+	meta: null,
+	packGeneration: null,
+	error: null,
+	lastLoad: null,
+
+	async load() {
+		set({ status: "loading", error: null });
+		const stop = startLongTaskMonitor();
+		const t0 = performance.now();
+		try {
+			const db = await openLibraryDatabase();
+			const t1 = performance.now();
+			const validated = await validateOnStartup({ db, files });
+			const t2 = performance.now();
+			const bytes =
+				validated.generation === null ? null : await files.read(STREAMS);
+			const likes = await readLikes(db);
+			const t3 = performance.now();
+			await analytics.invalidateAnalytics((generation) =>
+				Promise.all([
+					callEngine({
+						op: "loadPack",
+						bytes: bytes === null ? null : (bytes.buffer as ArrayBuffer),
+						generation,
+					}),
+					callEngine({ op: "setLikes", likes, generation }),
+				]),
+			);
+			const t4 = performance.now();
+			const stalls = stop();
+			set({
+				status: validated.generation === null ? "empty" : "ready",
+				meta: validated.manifest
+					? (JSON.parse(validated.manifest.meta) as DatasetMeta)
+					: null,
+				packGeneration: validated.generation,
+				lastLoad: {
+					openMs: t1 - t0,
+					validateMs: t2 - t1,
+					readMs: t3 - t2,
+					engineMs: t4 - t3,
+					totalMs: t4 - t0,
+					worstStallMs: stalls.worst,
+					longTasks: stalls.count,
+					recovery: validated.plan.kind,
+				},
+			});
+		} catch (err) {
+			stop();
+			set({
+				status: "error",
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	},
+
+	invalidate: () => get().load(),
+
+	async commitPending(pack, meta, likes) {
+		const db = await openLibraryDatabase();
+		let generation: number;
+		try {
+			generation = await commitDataset(
+				{ db, files, now: Date.now },
+				{
+					pack: {
+						bytes: new Uint8Array(pack.bytes),
+						sha1: pack.sha1,
+						rowCount: pack.rowCount,
+					},
+					meta,
+					likes,
+				},
+			);
+		} catch (err) {
+			await callEngine({ op: "dropPending" });
+			throw err;
+		}
+		await analytics.invalidateAnalytics((g) =>
+			Promise.all([
+				callEngine({ op: "adoptPending", generation: g }),
+				likes === null
+					? Promise.resolve()
+					: callEngine({ op: "setLikes", likes, generation: g }),
+			]),
+		);
+		set({
+			status: pack.rowCount > 0 ? "ready" : "empty",
+			meta,
+			packGeneration: generation,
+		});
+	},
+}));

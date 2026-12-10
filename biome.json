@@ -13,7 +13,8 @@
 			"!**/*.css",
 			"!apps/mobile/ios",
 			"!apps/mobile/android",
-			"!**/.expo"
+			"!**/.expo",
+			"!**/*.generated.ts"
 		]
 	},
 	"formatter": {

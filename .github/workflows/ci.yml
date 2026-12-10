@@ -153,6 +153,17 @@ jobs:
       - name: Typecheck
         run: bun run typecheck
 
+      # The worker runtime evaluates a committed bundle of the engine and
+      # @musalytics/core (docs/MOBILE.md §2.3, fallback B); it must match the
+      # sources.
+      - name: Engine bundle is up to date
+        run: bun run engine:check
+
+      # The storage tests run real SQL through Node's built-in node:sqlite.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
       - name: Test
         run: bun run test --ci
 

@@ -133,6 +133,10 @@ export default function SettingsScreen() {
 						<ListRow
 							title="Charts spike"
 							onPress={() => router.push("/dev/charts")}
+						/>
+						<ListRow
+							title="Engine"
+							onPress={() => router.push("/dev/engine")}
 							last
 						/>
 					</Group>

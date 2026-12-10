@@ -10,21 +10,27 @@
 		"prebuild": "expo prebuild --platform android",
 		"typecheck": "tsc --noEmit",
 		"test": "jest",
-		"icons": "bun scripts/render-icons.ts"
+		"icons": "bun scripts/render-icons.ts",
+		"engine": "bun scripts/build-engine.ts",
+		"engine:check": "bun scripts/build-engine.ts --check"
 	},
 	"dependencies": {
 		"@expo-google-fonts/geist": "^0.4.2",
 		"@expo-google-fonts/geist-mono": "^0.4.3",
 		"@musalytics/core": "workspace:*",
 		"@musalytics/tokens": "workspace:*",
+		"@noble/hashes": "^2.5.0",
 		"d3-geo": "^3.1.1",
 		"expo": "~58.1.2",
 		"expo-constants": "~58.0.16",
+		"expo-crypto": "~58.0.9",
 		"expo-dev-client": "~58.0.22",
+		"expo-file-system": "~58.0.17",
 		"expo-font": "~58.0.12",
 		"expo-linking": "~58.0.17",
 		"expo-router": "~58.0.35",
 		"expo-splash-screen": "~58.0.15",
+		"expo-sqlite": "~58.0.18",
 		"expo-status-bar": "~58.0.6",
 		"expo-symbols": "~58.0.5",
 		"expo-system-ui": "~58.0.7",
@@ -39,7 +45,8 @@
 		"react-native-worklets": "0.13.0",
 		"topojson-client": "^3.1.0",
 		"victory-native": "^44.0.0",
-		"world-atlas": "^2.0.2"
+		"world-atlas": "^2.0.2",
+		"zustand": "^5.1.0"
 	},
 	"devDependencies": {
 		"@babel/runtime": "^7.29.7",
@@ -51,6 +58,7 @@
 		"@types/react": "~19.3.0",
 		"@types/topojson-client": "^3.1.5",
 		"@types/topojson-specification": "^1.0.5",
+		"babel-preset-expo": "58.0.29",
 		"jest": "~30.5.2",
 		"jest-expo": "~58.0.16",
 		"typescript": "~6.0.3"

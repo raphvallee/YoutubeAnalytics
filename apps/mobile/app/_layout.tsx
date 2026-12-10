@@ -4,10 +4,15 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useDatasetStore } from "@/state/dataset";
 import { colors, navigationTheme } from "@/theme";
 import { useBrandFonts } from "@/theme/fonts";
 
 SplashScreen.preventAutoHideAsync();
+// Start the engine and load the committed library while the splash screen is
+// up: creating the worker runtime blocks the JS thread once (it evaluates the
+// engine bundle), and nobody is looking yet.
+void useDatasetStore.getState().load();
 
 export default function RootLayout() {
 	const [fontsLoaded, fontError] = useBrandFonts();
@@ -66,6 +71,16 @@ export default function RootLayout() {
 							presentation: "modal",
 							headerShown: true,
 							title: "Charts spike",
+							headerStyle: { backgroundColor: colors.background },
+							headerTintColor: colors.foreground,
+						}}
+					/>
+					<Stack.Screen
+						name="dev/engine"
+						options={{
+							presentation: "modal",
+							headerShown: true,
+							title: "Engine",
 							headerStyle: { backgroundColor: colors.background },
 							headerTintColor: colors.foreground,
 						}}
