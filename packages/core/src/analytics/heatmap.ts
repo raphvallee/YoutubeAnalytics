@@ -139,7 +139,7 @@ export function levelThresholds(
 	return [q(0.25), q(0.5), q(0.75), q(0.9)];
 }
 
-function levelOf(
+export function levelOf(
 	count: number,
 	thresholds: [number, number, number, number],
 ): 0 | 1 | 2 | 3 | 4 {
