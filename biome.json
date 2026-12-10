@@ -7,7 +7,7 @@
 	},
 	"files": {
 		"ignoreUnknown": false,
-		"includes": ["**", "!public", "!**/*.css"]
+		"includes": ["**", "!apps/web/public", "!**/*.css"]
 	},
 	"formatter": {
 		"enabled": true,

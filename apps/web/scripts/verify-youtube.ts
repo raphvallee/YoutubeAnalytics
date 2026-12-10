@@ -1,6 +1,7 @@
 /**
  * YouTube analytics oracle - blueprint Phase 4 checkpoint.
  * Run: bun scripts/verify-youtube.ts [path/to/watch-history.json]
+ * (defaults to watch-history.json at the repository root)
  *
  * Computes all-time top channels and the hour histogram twice:
  *  1. via the app pipeline (normalizeBatch + youtube.ts)
@@ -18,7 +19,8 @@ import {
 	type RawTakeoutEntry,
 } from "../src/ingestion/normalize";
 
-const path = process.argv[2] ?? "watch-history.json";
+const path =
+	process.argv[2] ?? `${import.meta.dir}/../../../watch-history.json`;
 const entries = JSON.parse(await Bun.file(path).text()) as RawTakeoutEntry[];
 
 // --- 1. app pipeline -------------------------------------------------------

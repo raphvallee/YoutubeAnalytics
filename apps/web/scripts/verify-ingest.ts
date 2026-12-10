@@ -1,6 +1,7 @@
 /**
  * Real-data verification - blueprint Phase 1 checkpoint.
  * Run: bun scripts/verify-ingest.ts [path/to/watch-history.json]
+ * (defaults to watch-history.json at the repository root)
  *
  * Asserts the normalized music/youtube split matches the raw `header` split
  * (NBSP-normalized: real Takeout writes "YouTube\xa0Music"), reports
@@ -11,7 +12,8 @@ import {
 	type RawTakeoutEntry,
 } from "../src/ingestion/normalize";
 
-const path = process.argv[2] ?? "watch-history.json";
+const path =
+	process.argv[2] ?? `${import.meta.dir}/../../../watch-history.json`;
 const file = Bun.file(path);
 const text = await file.text();
 const entries = JSON.parse(text) as RawTakeoutEntry[];

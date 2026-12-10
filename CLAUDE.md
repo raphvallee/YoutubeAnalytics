@@ -20,30 +20,32 @@ bun install            # install (frozen lockfile in CI)
 bun run dev            # Vite dev server
 bun run typecheck      # tsc -b (also runs as part of build)
 bun run test           # vitest run (all tests)
-bunx vitest run src/lib/storage.test.ts   # single test file
+cd apps/web && bunx vitest run src/lib/storage.test.ts   # single test file
 bun run test:e2e       # Playwright smoke (needs `bunx playwright install chromium` once)
 bun run check          # Biome lint + format + import organization check
 bun run format         # Biome format --write
 bun run build          # typecheck + vite build (CI gate = check + typecheck + test + build, plus test:e2e on PRs)
-bun run preview        # serve dist/ locally
+bun run preview        # serve apps/web/dist/ locally
 ```
 
 ## Critical constraints
 
-- **Base path rule**: every URL is basename-relative. Vite `base: '/YoutubeAnalytics/'` in `vite.config.ts` and `<BrowserRouter basename={import.meta.env.BASE_URL}>` in `src/main.tsx` must stay in sync. Never hardcode absolute paths (`/music`, `/favicon.svg`) - they 404 on Pages.
+- **Base path rule**: every URL is basename-relative. Vite `base: '/YoutubeAnalytics/'` in `apps/web/vite.config.ts` and `<BrowserRouter basename={import.meta.env.BASE_URL}>` in `apps/web/src/main.tsx` must stay in sync. Never hardcode absolute paths (`/music`, `/favicon.svg`) - they 404 on Pages.
 - **`watch-history.json` in the repo root is real personal data** - gitignored, never commit it or any fixture derived from a full real file without asking. Test fixtures should be small grep-selected slices.
-- **Biome excludes `public/` and `*.css`** - its CSS parser rejects Tailwind v4 at-rules (`@custom-variant`, `@theme inline`, `@apply`). Do not remove these exclusions.
+- **Biome excludes `apps/web/public/` and `*.css`** - its CSS parser rejects Tailwind v4 at-rules (`@custom-variant`, `@theme inline`, `@apply`). Do not remove these exclusions.
 - TypeScript is strict + `noUncheckedIndexedAccess`, TS 6 (no `baseUrl` - it errors; use `paths` alone).
 - Biome enforces tabs + double quotes; run `bun run format` before committing.
 
 ## Architecture
 
+Bun workspaces monorepo (`docs/MOBILE.md` §2.1): the website lives in `apps/web` (`@musalytics/web`); the root `package.json` only delegates scripts, so every command above runs from the repo root. `.github/workflows`, `docs/`, `biome.json` and the single `bun.lock` stay at the root.
+
 Three-layer SPA (Vite 8 + React 19 + TS):
 
-1. **Ingestion** (Phase 1, `src/ingestion/`): Web Worker parses Takeout JSON (`File.text()` + `JSON.parse`; ≤100MB ceiling, no streaming parser yet), normalizes to `StreamRecord`, dedupes by `sha1(time + videoId)`, bulk-inserts into Dexie (IndexedDB). Normalization details in BLUEPRINT §2 - including locale-prefix stripping (`"Vous avez regardé X"` - the real export is French) and the `"Release - Topic"` artist trap.
-2. **Storage** (`src/db/`): Dexie tables `streams` + `meta` (+ likes / snapshots / artistOrigins). Data persists across sessions; `navigator.storage.persist()` (probed in `src/lib/storage.ts`) prevents eviction. Aggregations are pure O(n) passes in `src/analytics/` - no query engine, no WASM (dataset is ~56k rows / ≤100MB).
-3. **UI**: `src/pages/` - four routes (`/music`, `/video`, `/map`, `/import`) with a sidebar (`src/App.tsx`). shadcn/ui v4 (base-ui flavor) + Tailwind v4, dark-mode-first. Charts: Recharts. Shared time-filter state: Zustand store (planned).
+1. **Ingestion** (Phase 1, `apps/web/src/ingestion/`): Web Worker parses Takeout JSON (`File.text()` + `JSON.parse`; ≤100MB ceiling, no streaming parser yet), normalizes to `StreamRecord`, dedupes by `sha1(time + videoId)`, bulk-inserts into Dexie (IndexedDB). Normalization details in BLUEPRINT §2 - including locale-prefix stripping (`"Vous avez regardé X"` - the real export is French) and the `"Release - Topic"` artist trap.
+2. **Storage** (`apps/web/src/db/`): Dexie tables `streams` + `meta` (+ likes / snapshots / artistOrigins). Data persists across sessions; `navigator.storage.persist()` (probed in `apps/web/src/lib/storage.ts`) prevents eviction. Aggregations are pure O(n) passes in `apps/web/src/analytics/` - no query engine, no WASM (dataset is ~56k rows / ≤100MB).
+3. **UI**: `apps/web/src/pages/` - four routes (`/music`, `/video`, `/map`, `/import`) with a sidebar (`apps/web/src/App.tsx`). shadcn/ui v4 (base-ui flavor) + Tailwind v4, dark-mode-first. Charts: Recharts. Shared time-filter state: Zustand store (planned).
 
-**Analytics run in a worker, not on the UI thread** (Phase 9). Pages get their numbers through `useAnalytics` (`src/state/useAnalytics.ts`) from the analytics worker (`src/analytics/analytics.worker.ts`), which owns the dataset and reads IndexedDB itself - never add a `useMemo` that scans `records`, or a `records`-driven component prop, or page navigation blocks the thread for hundreds of ms at real dataset sizes. The dataset store still keeps `records` in memory, but only for what genuinely needs rows on the UI thread (snapshot saves, origins ranking). Every request in `src/analytics/protocol.ts` must survive `structuredClone`.
+**Analytics run in a worker, not on the UI thread** (Phase 9). Pages get their numbers through `useAnalytics` (`apps/web/src/state/useAnalytics.ts`) from the analytics worker (`apps/web/src/analytics/analytics.worker.ts`), which owns the dataset and reads IndexedDB itself - never add a `useMemo` that scans `records`, or a `records`-driven component prop, or page navigation blocks the thread for hundreds of ms at real dataset sizes. The dataset store still keeps `records` in memory, but only for what genuinely needs rows on the UI thread (snapshot saves, origins ranking). Every request in `apps/web/src/analytics/protocol.ts` must survive `structuredClone`.
 
 Blueprint phases 0-9 are implemented. Read `docs/BLUEPRINT.md` §5 for what each phase covers and why.

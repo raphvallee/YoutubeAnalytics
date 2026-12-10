@@ -1,6 +1,7 @@
 /**
  * Analytics oracle - blueprint Phase 2 checkpoint.
  * Run: bun scripts/verify-analytics.ts [path/to/watch-history.json]
+ * (defaults to watch-history.json at the repository root)
  *
  * Computes the "last 30 days of data" top artists and top tracks twice:
  *  1. via the app's normalize + queries pipeline
@@ -16,7 +17,8 @@ import {
 	type RawTakeoutEntry,
 } from "../src/ingestion/normalize";
 
-const path = process.argv[2] ?? "watch-history.json";
+const path =
+	process.argv[2] ?? `${import.meta.dir}/../../../watch-history.json`;
 const entries = JSON.parse(await Bun.file(path).text()) as RawTakeoutEntry[];
 
 // Independent normalization (mirrors BLUEPRINT §2.4 rules, own code)
