@@ -11,6 +11,7 @@ import {
 	bucketKey,
 	buildBucketSpans,
 } from "./buckets";
+import { topByPlays } from "./topByPlays";
 
 /** No per-track durations exist in Takeout - fixed estimate, BLUEPRINT §2.7. */
 export const EST_SECONDS_PER_PLAY = 210;
@@ -78,9 +79,9 @@ export function topArtists(
 		}
 		agg.plays += 1;
 	}
-	return [...counts.values()]
-		.sort((a, b) => b.plays - a.plays || a.artist.localeCompare(b.artist))
-		.slice(0, limit);
+	return topByPlays([...counts.values()], limit, (a, b) =>
+		a.artist.localeCompare(b.artist),
+	);
 }
 
 export interface TrackAgg {
@@ -124,9 +125,9 @@ export function topTracks(
 		}
 		agg.plays += 1;
 	}
-	return [...counts.values()]
-		.sort((a, b) => b.plays - a.plays || a.title.localeCompare(b.title))
-		.slice(0, limit);
+	return topByPlays([...counts.values()], limit, (a, b) =>
+		a.title.localeCompare(b.title),
+	);
 }
 
 /**

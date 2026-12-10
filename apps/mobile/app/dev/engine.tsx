@@ -276,6 +276,24 @@ export default function EngineSpike() {
 		);
 	});
 
+	const profile = run("profile musicDashboard parts (worker)", async () => {
+		const m = useDatasetStore.getState().meta;
+		if (!m) throw new Error("No library");
+		const idle = await measured(
+			() => new Promise((res) => setTimeout(res, 3000)),
+		);
+		say(`idle 3s: JS worst ${ms(idle.worst)}, long ${idle.long}`);
+		const r = await callEngine<Record<string, number>>({
+			op: "profile",
+			range: { from: m.minTs, to: m.maxTs },
+		});
+		say(
+			Object.entries(r)
+				.map(([k, v]) => `${k} ${v}`)
+				.join(", "),
+		);
+	});
+
 	const onJsThread = run("reference: musicDashboard on JS thread", async () => {
 		const records = decodePack(await spikePack().bytes());
 		const t0 = performance.now();
@@ -329,7 +347,7 @@ export default function EngineSpike() {
 		const l = useDatasetStore.getState().lastLoad;
 		say(
 			l
-				? `load: open ${ms(l.openMs)}, validate ${ms(l.validateMs)}, read ${ms(l.readMs)}, engine ${ms(l.engineMs)}, total ${ms(l.totalMs)}; JS worst ${ms(l.worstStallMs)}, long ${l.longTasks}; ${l.recovery}`
+				? `load: open ${ms(l.openMs)}, validate ${ms(l.validateMs)}, read ${ms(l.readMs)}, engine ${ms(l.engineMs)} (handoff ${ms(l.handoffMs)}), total ${ms(l.totalMs)}; JS worst ${ms(l.worstStallMs)}, long ${l.longTasks}; ${l.recovery}`
 				: `load failed: ${useDatasetStore.getState().error}`,
 		);
 	});
@@ -396,6 +414,7 @@ export default function EngineSpike() {
 						variant="secondary"
 					/>
 					<Button label="D ingest 100MB" onPress={ingest} variant="secondary" />
+					<Button label="Profile" onPress={profile} variant="secondary" />
 					<Button
 						label="JS-thread reference"
 						onPress={onJsThread}

@@ -14,8 +14,17 @@
  * (plain objects, arrays, Map, Set, ArrayBuffer).
  */
 
+import { bucketKey } from "@musalytics/core/analytics/buckets";
 import { answerAnalytics } from "@musalytics/core/analytics/dispatch";
 import type { AnalyticsRequest } from "@musalytics/core/analytics/protocol";
+import {
+	availableYears,
+	macroSeries,
+	musicSummary,
+	topArtists,
+	topTracks,
+	trackErasSeries,
+} from "@musalytics/core/analytics/queries";
 import { decodePack, encodePack } from "@musalytics/core/codec/datasetPack";
 import {
 	syntheticStreams,
@@ -68,7 +77,9 @@ export type EngineCall =
 	| { op: "ingestBegin" }
 	| { op: "ingestChunk"; bytes: ArrayBuffer }
 	| { op: "ingestEnd" }
-	| { op: "stats" };
+	| { op: "stats" }
+	/** Dev: timing splits of the music dashboard's parts on this runtime. */
+	| { op: "profile"; range: { from: number; to: number } };
 
 export interface QueryAnswer {
 	/** Generation the answer was computed against, echoed to the client. */
@@ -185,6 +196,59 @@ function ingestBegin(): void {
 	state.ingest = { stream, ids, rows, bytes: 0 };
 }
 
+/** Dev-only timing splits (see `profile`). */
+export function profileMusic(
+	records: StreamRecord[],
+	range: { from: number; to: number },
+): Record<string, number> {
+	const out: Record<string, number> = {};
+	const time = (name: string, f: () => unknown) => {
+		const t0 = now();
+		f();
+		out[name] = Math.round(now() - t0);
+	};
+	const tracks = topTracks(records, range, {}, { limit: 25 });
+	time("topTracks", () => topTracks(records, range, {}, { limit: 25 }));
+	time("availableYears", () => availableYears(records));
+	time("musicSummary", () => musicSummary(records, range));
+	time("topArtists", () => topArtists(records, range, {}, 25));
+	time("macroSeries", () =>
+		macroSeries(records, range, { bucket: "month", topN: 8 }),
+	);
+	time("trackErasSeries", () =>
+		trackErasSeries(records, range, {
+			bucket: "month",
+			topN: 8,
+			tracks: tracks.slice(0, 8),
+		}),
+	);
+	const titles = records.slice(0, 20000).map((r) => r.title);
+	let n = 0;
+	time("localeCompare x20k", () => {
+		for (let i = 1; i < titles.length; i++)
+			n += (titles[i] as string).localeCompare(titles[i - 1] as string);
+	});
+	time("compare< x20k", () => {
+		for (let i = 1; i < titles.length; i++)
+			n += (titles[i] as string) < (titles[i - 1] as string) ? 1 : 0;
+	});
+	time("getFullYear x120k", () => {
+		for (const r of records) n += new Date(r.ts).getFullYear();
+	});
+	time("bucketKey month x120k", () => {
+		for (const r of records) n += bucketKey(r.ts, "month").length;
+	});
+	time("template key x120k", () => {
+		for (const r of records) n += `${r.artistKey}|${r.title}`.length;
+	});
+	time("normalize NFKD x2k", () => {
+		for (let i = 0; i < 2000; i++)
+			n += (titles[i] as string).normalize("NFKD").length;
+	});
+	out.sink = n % 2;
+	return out;
+}
+
 /**
  * The single entry point the runtime host calls. Synchronous on purpose: one
  * call is one uninterrupted pass on the worker thread, so calls never
@@ -272,6 +336,8 @@ export function engineCall(call: EngineCall): unknown {
 			state.ingest = null;
 			return result;
 		}
+		case "profile":
+			return profileMusic(state.records, call.range);
 		case "stats":
 			return {
 				rowCount: state.records.length,

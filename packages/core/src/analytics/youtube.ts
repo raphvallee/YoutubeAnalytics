@@ -11,6 +11,7 @@ import {
 	isChannelRow,
 } from "./channelAttribution";
 import { inRange, type QueryOptions, type Range } from "./queries";
+import { topByPlays } from "./topByPlays";
 
 export interface ChannelAgg {
 	channel: string;
@@ -55,9 +56,9 @@ export function topChannels(
 		agg.plays += 1;
 		if (agg.firstWatch === null || r.ts < agg.firstWatch) agg.firstWatch = r.ts;
 	}
-	return [...counts.values()]
-		.sort((a, b) => b.plays - a.plays || a.channel.localeCompare(b.channel))
-		.slice(0, limit);
+	return topByPlays([...counts.values()], limit, (a, b) =>
+		a.channel.localeCompare(b.channel),
+	);
 }
 
 /** 24-slot play histogram by local hour of day. */

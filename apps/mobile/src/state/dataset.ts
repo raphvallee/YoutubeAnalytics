@@ -27,6 +27,8 @@ export interface LoadTimings {
 	validateMs: number;
 	readMs: number;
 	engineMs: number;
+	/** JS-thread time to hand the pack to the worker (serialization). */
+	handoffMs: number;
 	totalMs: number;
 	/** Worst JS-thread stall during the load, ms. */
 	worstStallMs: number;
@@ -101,16 +103,20 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 				validated.generation === null ? null : await files.read(STREAMS);
 			const likes = await readLikes(db);
 			const t3 = performance.now();
-			await analytics.invalidateAnalytics((generation) =>
-				Promise.all([
-					callEngine({
-						op: "loadPack",
-						bytes: bytes === null ? null : (bytes.buffer as ArrayBuffer),
-						generation,
-					}),
+			let handoffMs = 0;
+			await analytics.invalidateAnalytics((generation) => {
+				const h0 = performance.now();
+				const loaded = callEngine({
+					op: "loadPack",
+					bytes: bytes === null ? null : (bytes.buffer as ArrayBuffer),
+					generation,
+				});
+				handoffMs = performance.now() - h0;
+				return Promise.all([
+					loaded,
 					callEngine({ op: "setLikes", likes, generation }),
-				]),
-			);
+				]);
+			});
 			const t4 = performance.now();
 			const stalls = stop();
 			set({
@@ -124,6 +130,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 					validateMs: t2 - t1,
 					readMs: t3 - t2,
 					engineMs: t4 - t3,
+					handoffMs,
 					totalMs: t4 - t0,
 					worstStallMs: stalls.worst,
 					longTasks: stalls.count,
