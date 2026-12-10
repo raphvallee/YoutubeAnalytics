@@ -23,17 +23,9 @@
  * arriving during it are answered against the new copy.
  */
 
-import {
-	artistDashboard,
-	compareBundle,
-	likesDashboard,
-	musicDashboard,
-	originPlays,
-	videoDashboard,
-} from "@musalytics/core/analytics/dashboard";
+import { answerAnalytics } from "@musalytics/core/analytics/dispatch";
 import type {
 	AnalyticsInbound,
-	AnalyticsRequest,
 	AnalyticsResponseMessage,
 } from "@musalytics/core/analytics/protocol";
 import { resetTrackKeyMemo } from "@musalytics/core/ingestion/titleParse";
@@ -79,42 +71,6 @@ async function snapshotRecordsOf(
 	return snapshot.records;
 }
 
-/**
- * The dispatch table. Every branch is a `dashboard.ts` call, so the only logic
- * here is the name lookup; the single cast is that table's one seam between the
- * request union and the result map.
- */
-function answer(
-	request: AnalyticsRequest,
-	snap: StreamRecord[] | null,
-): unknown {
-	switch (request.name) {
-		case "musicDashboard":
-			return musicDashboard(records, request.range);
-		case "artistDashboard":
-			return artistDashboard(
-				records,
-				request.range,
-				request.artistKey,
-				request.bucket,
-			);
-		case "videoDashboard":
-			return videoDashboard(records, request.range, request.bucket);
-		case "likesDashboard":
-			return likesDashboard(records, likes);
-		case "originPlays":
-			return originPlays(records);
-		case "compare":
-			return compareBundle(
-				records,
-				snap,
-				request.range,
-				request.bucket,
-				request.artists,
-			);
-	}
-}
-
 async function handle(message: AnalyticsInbound): Promise<void> {
 	if (message.type === "invalidate") {
 		stale = true;
@@ -124,7 +80,8 @@ async function handle(message: AnalyticsInbound): Promise<void> {
 	const { id, generation, request } = message;
 	try {
 		if (stale) await load();
-		const value = answer(
+		const value = answerAnalytics(
+			{ records, likes },
 			request,
 			await snapshotRecordsOf(
 				request.name === "compare" ? request.snapshotId : null,
