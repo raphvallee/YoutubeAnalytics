@@ -8,6 +8,7 @@
  * `useAnalytics` re-asks.
  */
 
+import { resetSeriesColors } from "@musalytics/core/lib/palette";
 import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
 import { create } from "zustand";
 import { analytics } from "@/engine/client";
@@ -107,6 +108,9 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			const likes = await readLikes(db);
 			const t3 = performance.now();
 			let handoffMs = 0;
+			// Colors follow entities; a new dataset starts a new registry (web
+			// `dataset.ts` does the same on reload).
+			resetSeriesColors();
 			await analytics.invalidateAnalytics((generation) => {
 				const h0 = performance.now();
 				const loaded = callEngine({
@@ -172,6 +176,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			await callEngine({ op: "dropPending" });
 			throw err;
 		}
+		resetSeriesColors();
 		await analytics.invalidateAnalytics((g) =>
 			Promise.all([
 				callEngine({ op: "adoptPending", generation: g }),
