@@ -32,16 +32,30 @@ import {
 } from "@musalytics/core/fixtures/synthetic";
 import { sha1HexSync } from "@musalytics/core/hash/sha1";
 import { JsonArrayStream } from "@musalytics/core/ingestion/arrayStream";
+import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import {
 	normalizeEntry,
 	type RawTakeoutEntry,
 } from "@musalytics/core/ingestion/normalize";
 import { resetTrackKeyMemo } from "@musalytics/core/ingestion/titleParse";
-import type { LikedTrack, StreamRecord } from "@musalytics/core/model/types";
+import type { ZipEntry } from "@musalytics/core/ingestion/zip";
+import type {
+	DatasetMeta,
+	LikedTrack,
+	StreamRecord,
+} from "@musalytics/core/model/types";
 import { encodeUtf8 } from "@musalytics/core/text/utf8";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { mergeRecords } from "../merge";
+import {
+	type ClassifyInput,
+	classifyBytes,
+	type FinishAnswer,
+	type ImportMode,
+	ImportRun,
+	ZipProbe,
+} from "./importRun";
 
 /** A pack produced by the engine, ready for the commit protocol. */
 export interface EncodedPack {
@@ -78,6 +92,24 @@ export type EngineCall =
 	| { op: "ingestChunk"; bytes: ArrayBuffer }
 	| { op: "ingestEnd" }
 	| { op: "stats" }
+	/** Import preflight: a plain file's head and tail (§2.5 step 2). */
+	| { op: "classify"; input: ClassifyInput }
+	/** Import preflight of a zip entry: inflate its head, then classify. */
+	| { op: "probeBegin"; entry: ZipEntry }
+	| { op: "probeChunk"; bytes: ArrayBuffer; final: boolean }
+	| { op: "probeEnd"; name: string }
+	/** Import run (§2.5 step 3); `finish` leaves the merged rows pending. */
+	| { op: "importBegin" }
+	| { op: "importFile"; verdict: FileVerdict; entry: ZipEntry | null }
+	| { op: "importChunk"; bytes: ArrayBuffer }
+	| { op: "importFileEnd" }
+	| {
+			op: "importFinish";
+			mode: ImportMode;
+			before: DatasetMeta | null;
+			now: number;
+	  }
+	| { op: "importAbort" }
 	/** Dev: timing splits of the music dashboard's parts on this runtime. */
 	| { op: "profile"; range: { from: number; to: number } };
 
@@ -100,7 +132,11 @@ interface EngineState {
 		rows: StreamRecord[];
 		bytes: number;
 	} | null;
+	probe: ZipProbe | null;
+	run: ImportRun | null;
 }
+
+export type ImportFinish = FinishAnswer<EncodedPack>;
 
 const state: EngineState = {
 	records: [],
@@ -109,7 +145,14 @@ const state: EngineState = {
 	snapshot: null,
 	pending: null,
 	ingest: null,
+	probe: null,
+	run: null,
 };
+
+function currentRun(): ImportRun {
+	if (state.run === null) throw new Error("importBegin first");
+	return state.run;
+}
 
 const now = (): number =>
 	typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -338,6 +381,52 @@ export function engineCall(call: EngineCall): unknown {
 		}
 		case "profile":
 			return profileMusic(state.records, call.range);
+		case "classify":
+			return classifyBytes(call.input);
+		case "probeBegin":
+			state.probe = new ZipProbe(call.entry);
+			return null;
+		case "probeChunk": {
+			if (state.probe === null) throw new Error("probeBegin first");
+			return state.probe.push(new Uint8Array(call.bytes), call.final);
+		}
+		case "probeEnd": {
+			if (state.probe === null) throw new Error("probeBegin first");
+			const verdict = state.probe.verdict(call.name);
+			state.probe = null;
+			return verdict;
+		}
+		case "importBegin":
+			state.run = new ImportRun();
+			state.pending = null;
+			return null;
+		case "importFile":
+			currentRun().beginFile(call.verdict, call.entry);
+			return null;
+		case "importChunk":
+			return currentRun().chunk(new Uint8Array(call.bytes));
+		case "importFileEnd": {
+			const run = currentRun();
+			const verdict = run.endFile();
+			return { verdict, rows: run.rowCount };
+		}
+		case "importFinish": {
+			const { records, ...answer } = currentRun().finish({
+				mode: call.mode,
+				existing: state.records,
+				existingLikes: state.likes,
+				before: call.before,
+				now: call.now,
+				encode: encodeDataset,
+			});
+			state.run = null;
+			if (answer.ok && records) state.pending = records;
+			return answer satisfies ImportFinish;
+		}
+		case "importAbort":
+			state.run = null;
+			state.probe = null;
+			return null;
 		case "stats":
 			return {
 				rowCount: state.records.length,

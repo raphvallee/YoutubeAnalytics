@@ -42,6 +42,8 @@ interface DatasetState {
 	/** Committed pack generation, null when the library is empty. */
 	packGeneration: number | null;
 	error: string | null;
+	/** Rows in the likes table (the Liked playlist row). */
+	likesCount: number;
 	lastLoad: LoadTimings | null;
 	/** Startup: validate the committed pack and hand it to the engine. */
 	load(): Promise<void>;
@@ -88,6 +90,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 	meta: null,
 	packGeneration: null,
 	error: null,
+	likesCount: 0,
 	lastLoad: null,
 
 	async load() {
@@ -125,6 +128,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 					? (JSON.parse(validated.manifest.meta) as DatasetMeta)
 					: null,
 				packGeneration: validated.generation,
+				likesCount: likes.length,
 				lastLoad: {
 					openMs: t1 - t0,
 					validateMs: t2 - t1,
@@ -180,6 +184,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			status: pack.rowCount > 0 ? "ready" : "empty",
 			meta,
 			packGeneration: generation,
+			...(likes === null ? {} : { likesCount: likes.length }),
 		});
 	},
 }));

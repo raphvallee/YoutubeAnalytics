@@ -17,7 +17,20 @@
 				"tinted": "./assets/images/icon-ios-tinted.png"
 			},
 			"infoPlist": {
-				"ITSAppUsesNonExemptEncryption": false
+				"ITSAppUsesNonExemptEncryption": false,
+				"CFBundleDocumentTypes": [
+					{
+						"CFBundleTypeName": "Google Takeout export",
+						"CFBundleTypeRole": "Viewer",
+						"LSHandlerRank": "Alternate",
+						"LSItemContentTypes": [
+							"public.json",
+							"public.zip-archive",
+							"public.comma-separated-values-text"
+						]
+					}
+				],
+				"LSSupportsOpeningDocumentsInPlace": false
 			}
 		},
 		"android": {
@@ -27,7 +40,55 @@
 				"foregroundImage": "./assets/images/android-icon-foreground.png",
 				"monochromeImage": "./assets/images/android-icon-monochrome.png"
 			},
-			"predictiveBackGestureEnabled": true
+			"predictiveBackGestureEnabled": true,
+			"intentFilters": [
+				{
+					"action": "VIEW",
+					"category": ["DEFAULT"],
+					"data": [
+						{
+							"scheme": "content",
+							"mimeType": "application/json"
+						},
+						{
+							"scheme": "content",
+							"mimeType": "application/zip"
+						},
+						{
+							"scheme": "content",
+							"mimeType": "application/x-zip-compressed"
+						},
+						{
+							"scheme": "content",
+							"mimeType": "text/csv"
+						},
+						{
+							"scheme": "content",
+							"mimeType": "text/comma-separated-values"
+						},
+						{
+							"scheme": "file",
+							"mimeType": "application/json"
+						},
+						{
+							"scheme": "file",
+							"mimeType": "application/zip"
+						},
+						{
+							"scheme": "file",
+							"mimeType": "application/x-zip-compressed"
+						},
+						{
+							"scheme": "file",
+							"mimeType": "text/csv"
+						},
+						{
+							"scheme": "file",
+							"mimeType": "text/comma-separated-values"
+						}
+					]
+				}
+			]
 		},
 		"plugins": [
 			"expo-router",

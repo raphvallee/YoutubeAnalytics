@@ -13,7 +13,7 @@ import {
 	readManifest,
 	validateOnStartup,
 } from "../commit";
-import { STREAMS, STREAMS_PREV, STREAMS_TMP } from "../packFiles";
+import { STREAMS, STREAMS_PREV, STREAMS_TMP, snapshotPack } from "../packFiles";
 import { loadSqlitePrefs } from "../prefs";
 import {
 	MIGRATIONS,
@@ -21,6 +21,7 @@ import {
 	SCHEMA_VERSION,
 	SchemaTooNewError,
 } from "../schema";
+import { listSnapshots, saveSnapshot } from "../snapshots";
 
 function meta(rowCount: number): DatasetMeta {
 	return {
@@ -257,5 +258,25 @@ describe("planRecovery", () => {
 			drop: [],
 			lost: false,
 		});
+	});
+});
+
+describe("snapshots", () => {
+	it("copies the committed pack and records it", async () => {
+		const { db, files, deps } = await setup();
+		const snapDeps = { db, files, newId: () => "s1", now: () => 5 };
+		expect(await saveSnapshot(snapDeps, "empty")).toBeNull();
+		const p = pack(7, 64);
+		await commitDataset(deps, { pack: p, meta: meta(64), likes: null });
+		const row = await saveSnapshot(snapDeps, "Before replace");
+		expect(row).toEqual({
+			id: "s1",
+			name: "Before replace",
+			created_at: 5,
+			row_count: 64,
+			sha1: p.sha1,
+		});
+		expect(await files.sha1(snapshotPack("s1"))).toBe(p.sha1);
+		expect(await listSnapshots(db)).toEqual([row]);
 	});
 });
