@@ -1,0 +1,8 @@
+<!-- Musalytics brand mark: three rising bars in the series palette (orange, primary, blue) on the canvas color. 60x60 design grid, 1024px export. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 60 60">
+	<title>Musalytics</title>
+	<rect width="60" height="60" fill="#0a0a0a"/>
+	<rect x="13" y="31" width="9" height="16" rx="3.5" fill="#d95926"/>
+	<rect x="25.5" y="22" width="9" height="25" rx="3.5" fill="#e5e5e5"/>
+	<rect x="38" y="12" width="9" height="35" rx="3.5" fill="#3987e5"/>
+</svg>
