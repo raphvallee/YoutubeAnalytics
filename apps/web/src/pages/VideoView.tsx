@@ -140,7 +140,8 @@ export default function VideoView() {
 			<ChartCard
 				title="Viewing trend"
 				subtitle={
-					trendBucket === "month" ? "Views per month" : "Views per year"
+					// Name the bucket the trend really uses: short ranges are weekly.
+					`Views per ${trendBucket}`
 				}
 				loading={loading}
 			>
