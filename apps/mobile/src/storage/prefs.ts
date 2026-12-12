@@ -8,6 +8,7 @@
  */
 
 import type { Prefs } from "@musalytics/core/ports";
+
 import type { SqlDb } from "./sql";
 
 export interface SqlitePrefs extends Prefs {

@@ -5,6 +5,7 @@
  */
 
 import type { LikedTrack } from "@musalytics/core/model/types";
+
 import type { SqlDb } from "./sql";
 
 export async function readLikes(db: SqlDb): Promise<LikedTrack[]> {

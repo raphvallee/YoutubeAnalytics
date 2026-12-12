@@ -8,6 +8,7 @@ import {
 import { SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
+
 import { ChannelLeaderboard } from "@/components/ChannelLeaderboard";
 import { ChartCard } from "@/components/ChartCard";
 import { BarsChart } from "@/components/charts/BarsChart";

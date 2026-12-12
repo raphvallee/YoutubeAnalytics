@@ -1,6 +1,7 @@
 import { resetSeriesColors } from "@musalytics/core/lib/palette";
 import type { DatasetMeta, StreamRecord } from "@musalytics/core/model/types";
 import { create } from "zustand";
+
 import { invalidateAnalytics } from "@/analytics/analyticsClient";
 import { getDatasetMeta, loadAllStreams } from "@/db/db";
 

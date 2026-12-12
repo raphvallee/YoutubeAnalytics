@@ -1,4 +1,5 @@
 import { StyleSheet, View } from "react-native";
+
 import { AppText } from "@/components/AppText";
 import { colors, fonts, space } from "@/theme";
 

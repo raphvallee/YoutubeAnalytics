@@ -4,6 +4,7 @@ import {
 } from "@musalytics/core/origins/origins";
 import { isAbortError } from "@musalytics/core/ports";
 import { create } from "zustand";
+
 import { webPrefs } from "@/lib/ports";
 
 // The pure halves live in core; the TTL is re-exported for the lookup card.
@@ -18,6 +19,7 @@ import {
 } from "@musalytics/core/lib/mbArtist";
 import { MB_MIN_INTERVAL_MS, sleep } from "@musalytics/core/lib/musicbrainz";
 import type { ArtistOrigin } from "@musalytics/core/model/types";
+
 import {
 	allArtistOrigins,
 	clearArtistOrigins,

@@ -25,6 +25,7 @@ import type {
 	RequestFor,
 	ResultFor,
 } from "@musalytics/core/analytics/protocol";
+
 import type { EngineCall, QueryAnswer } from "./worker/engineCore";
 
 /** Results kept in memory. Small: one entry per range the user visited. */

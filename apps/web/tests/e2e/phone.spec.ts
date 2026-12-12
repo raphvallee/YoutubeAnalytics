@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { deflateRawSync } from "node:zlib";
+
 import { expect, type Page, test } from "@playwright/test";
+
 import { BASE } from "../../site.ts";
 
 /**

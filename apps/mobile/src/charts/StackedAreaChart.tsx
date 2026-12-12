@@ -1,4 +1,4 @@
-import { stackedAreaLabel } from "@musalytics/core/lib/chartLabels";
+import type { StackRow } from "@musalytics/core/analytics/queries";
 /**
  * Stacked area over time, the phone port of the web `StackedErasChart`
  * (Taste over time, Track eras, the artist sheet's top tracks over time).
@@ -9,16 +9,17 @@ import { stackedAreaLabel } from "@musalytics/core/lib/chartLabels";
  * each month. Tap a legend chip to isolate a series (tap again to clear), and
  * long-press the plot to scrub.
  */
-
-import type { StackRow } from "@musalytics/core/analytics/queries";
+import { stackedAreaLabel } from "@musalytics/core/lib/chartLabels";
 import { OTHER_COLOR, seriesColor } from "@musalytics/core/lib/palette";
 import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useDerivedValue } from "react-native-reanimated";
 import { Line, Path, Skia, vec } from "react-native-skia";
+
 import { AppText } from "@/components/AppText";
 import { formatBucketKey, formatCount } from "@/music/format";
 import { colors, space } from "@/theme";
+
 import { ChartTooltip } from "./ChartTooltip";
 import { niceMax, stackLayout, xAt, xLabelIndices } from "./geometry";
 import { PLOT_LEFT, PlotFrame, plotSize, usePlotWidth } from "./PlotFrame";

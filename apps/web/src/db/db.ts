@@ -9,6 +9,7 @@ import {
 	type StreamRecord,
 } from "@musalytics/core/model/types";
 import Dexie, { type EntityTable } from "dexie";
+
 import { newId } from "@/lib/ports";
 
 /**

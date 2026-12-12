@@ -3,6 +3,7 @@ import { syntheticStreams } from "@musalytics/core/fixtures/synthetic";
 import type { StreamRecord } from "@musalytics/core/model/types";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+
 import { mergeRecords } from "../merge";
 import {
 	type EncodedPack,

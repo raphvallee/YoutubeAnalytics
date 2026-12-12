@@ -16,6 +16,7 @@ import {
 import { SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { geoEqualEarth, geoPath } from "d3-geo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import { SkeletonText } from "@/components/SkeletonText";
 
 /**
@@ -183,6 +184,7 @@ export function WorldMap({
 			{/* min-h-0: without it the svg's intrinsic viewBox height keeps the
 				flex item from shrinking and the map bleeds into the next card. */}
 			<div ref={wrapperRef} className="relative min-h-0 flex-1">
+				{/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- drag to pan and wheel to zoom; the chart exposes role=img with a text summary */}
 				<svg
 					ref={svgRef}
 					viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -242,7 +244,7 @@ export function WorldMap({
 					</defs>
 					<g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
 						{COUNTRY_PATHS.map((c) => (
-							// biome-ignore lint/a11y/noStaticElementInteractions: hover is a decorative layer; the chart exposes role=img
+							// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- hover is a decorative layer; the chart exposes role=img
 							<path
 								key={c.id}
 								d={c.d}
@@ -286,7 +288,7 @@ export function WorldMap({
 								const artists = p.artists.slice(0, 8).map((a) => a.name);
 								const hidden = p.artists.length - artists.length;
 								return (
-									// biome-ignore lint/a11y/noStaticElementInteractions: hover is a decorative layer; the chart exposes role=img
+									// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- hover is a decorative layer; the chart exposes role=img
 									<circle
 										key={p.key}
 										cx={x}
@@ -314,7 +316,7 @@ export function WorldMap({
 								const artists = p.artists.slice(0, 8).map((a) => a.name);
 								const hidden = p.artists.length - artists.length;
 								return (
-									// biome-ignore lint/a11y/noStaticElementInteractions: transparent hover hit area over the heat glow; the chart exposes role=img
+									// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- transparent hover hit area over the heat glow; the chart exposes role=img
 									<circle
 										key={`hit-${p.key}`}
 										cx={x}

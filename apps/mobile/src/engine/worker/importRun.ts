@@ -54,6 +54,7 @@ import {
 	decodeUtf8,
 	type Utf8StreamDecoder,
 } from "@musalytics/core/text/utf8";
+
 import { type MergeMode, mergeRecords } from "../merge";
 
 export type ImportMode = MergeMode;

@@ -2,7 +2,9 @@
 
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+
 import { hapticChange } from "@/lib/haptics";
+
 import type { ModeSegmentsProps } from "./ModeSegments";
 
 export type { ModeSegmentsProps } from "./ModeSegments";

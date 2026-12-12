@@ -1,12 +1,12 @@
-import { calendarLabel } from "@musalytics/core/lib/chartLabels";
+import type { Bucket } from "@musalytics/core/analytics/buckets";
 /**
  * Display helpers for the Videos tab. Pure, like `music/format.ts`: every
  * input is an engine answer (24 hours, 7 weekdays, at most 25 channels, the
  * calendar the worker built), so nothing here counts rows.
  */
-
-import type { Bucket } from "@musalytics/core/analytics/buckets";
 import type { Calendar, HeatCell } from "@musalytics/core/analytics/heatmap";
+import { calendarLabel } from "@musalytics/core/lib/chartLabels";
+
 import { formatCount, formatDay, isoDay } from "@/music/format";
 import { palette } from "@/theme";
 

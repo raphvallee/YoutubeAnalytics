@@ -8,6 +8,7 @@
 
 import { abortError } from "@musalytics/core/ports";
 import Constants from "expo-constants";
+
 import { OriginLookupNative } from "../../modules/origin-lookup";
 import type { LookupDeps } from "./lookup";
 

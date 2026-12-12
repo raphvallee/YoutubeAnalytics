@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import type { StreamRecord } from "../model/types";
 import { buildCalendar, dayCounts, dayStart, levelThresholds } from "./heatmap";
 

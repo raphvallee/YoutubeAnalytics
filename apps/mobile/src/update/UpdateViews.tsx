@@ -6,10 +6,12 @@
 
 import { Linking, Modal, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { colors, radius, space } from "@/theme";
+
 import { useGateDecision, useUpdateStore } from "./store";
 
 function openStore(url: string) {

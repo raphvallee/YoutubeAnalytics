@@ -7,10 +7,12 @@
 
 import { useEffect } from "react";
 import { AppState, Modal, StyleSheet, View } from "react-native";
+
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { colors, space } from "@/theme";
+
 import { usePrivacyStore } from "./store";
 
 export function LockScreen() {

@@ -1,6 +1,8 @@
 import { openBrowserAsync } from "expo-web-browser";
 import { StyleSheet, View } from "react-native";
+
 import { colors, fonts, space } from "@/theme";
+
 import { AppText } from "./AppText";
 import { Button } from "./Button";
 import { EmptyState } from "./EmptyState";

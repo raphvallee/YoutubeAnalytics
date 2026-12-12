@@ -62,12 +62,13 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 					No streams in range.
 				</p>
 			) : (
-				// biome-ignore lint/a11y/useKeyWithMouseEvents: hover is a decorative layer; the chart exposes role=img with a full text summary
+				// oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- hover is a decorative layer; the chart exposes role=img with a full text summary
 				<div
 					className="relative flex min-h-0 flex-1 items-start gap-2 overflow-x-auto pb-1"
 					role="img"
 					aria-label={calendarLabel(calendar, (n) => n.toLocaleString())}
 					onMouseLeave={() => setHover(null)}
+					// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- see above
 					onMouseOver={(e) => {
 						const day = (e.target as HTMLElement).dataset?.day;
 						setHover(

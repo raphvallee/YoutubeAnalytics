@@ -1,9 +1,11 @@
 import type { FileRole } from "@musalytics/core/ingestion/detect";
 import { formatBytes } from "@musalytics/core/lib/format";
 import { Pressable, StyleSheet, View } from "react-native";
+
 import type { ImportMode } from "@/engine/worker/importRun";
 import { type StagedRow, tallyText } from "@/import/staging";
 import { colors, fonts, radius, space } from "@/theme";
+
 import { AppText } from "./AppText";
 import { Button } from "./Button";
 import { Card } from "./Card";

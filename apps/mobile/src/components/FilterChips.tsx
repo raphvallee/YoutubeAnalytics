@@ -15,6 +15,7 @@ import {
 	View,
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
 import { hapticChange } from "@/lib/haptics";

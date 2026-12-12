@@ -11,8 +11,10 @@
 import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import type { IngestProgress } from "@musalytics/core/ingestion/progressText";
 import type { DatasetMeta } from "@musalytics/core/model/types";
+
 import type { ImportFinish } from "@/engine/worker/engineCore";
 import type { ChunkAnswer, ImportMode } from "@/engine/worker/importRun";
+
 import { toTransferable } from "./pump";
 import {
 	classifySource,

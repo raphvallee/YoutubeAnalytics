@@ -3,11 +3,11 @@ name: CI
 # PR gate only. Pushes to main are already gated by deploy.yml, which runs the
 # web checks before publishing to GitHub Pages.
 #
-# Fast by design: lint, typecheck and unit tests, and the Playwright smoke,
-# as parallel jobs, each only for the part of the repo the PR touches. The
-# Android / iOS native builds and the Maestro flows live in mobile-native.yml:
-# they only run when a PR changes what the native projects are generated
-# from, on demand, and after a merge to main (docs/MOBILE.md §8).
+# Fast by design: lint on every PR, then typecheck and unit tests and the
+# Playwright smoke as parallel jobs, each only for the part of the repo the PR
+# touches. The Android / iOS native builds and the Maestro flows live in
+# mobile-native.yml: they only run when a PR changes what the native projects
+# are generated from, on demand, and after a merge to main (docs/MOBILE.md §8).
 on:
   pull_request:
 
@@ -19,49 +19,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Which parts of the repo this PR touches. Reads the PR's file list from the
-  # API, so no checkout. packages/**, the root manifests and this workflow count
-  # for both apps.
+  # Which parts of the repo this PR touches. packages/**, the root manifests
+  # and this workflow count for both apps.
+  #
+  # `web` and `mobile` ignore files whose only changes are whitespace
+  # (`git diff -w`): a re-indent cannot break a typecheck, a test or a build,
+  # and oxfmt in `lint` still checks the formatting. YAML is the exception,
+  # its indentation is syntax, so any change to a .yml/.yaml file counts.
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      pull-requests: read
     outputs:
-      code: ${{ steps.filter.outputs.code }}
       web: ${{ steps.filter.outputs.web }}
       mobile: ${{ steps.filter.outputs.mobile }}
     steps:
-      - uses: dorny/paths-filter@v4
-        id: filter
+      # The PR's merge commit and its parents: HEAD^1 is the base branch tip,
+      # so `HEAD^1 HEAD` is exactly what the PR changes.
+      - uses: actions/checkout@v7
         with:
-          filters: |
-            shared: &shared
-              - 'packages/**'
-              - 'package.json'
-              - 'bun.lock'
-              - '.github/workflows/ci.yml'
-            code:
-              - *shared
-              - 'apps/**'
-              - 'scripts/**'
-              - 'patches/**'
-              - 'biome.json'
-            web:
-              - *shared
-              - 'apps/web/**'
-            mobile:
-              - *shared
-              - 'apps/mobile/**'
-              - 'patches/**'
+          fetch-depth: 2
 
-  # Biome for the whole repo, plus the single-React check. Runs for any code
-  # change, docs-only PRs skip it.
+      - name: Filter changed paths
+        id: filter
+        run: |
+          all=$(git diff --no-renames --name-only HEAD^1 HEAD)
+          real=$( { git diff --no-renames --name-only -w HEAD^1 HEAD; grep -E '\.ya?ml$' <<<"$all" || true; } | sort -u)
+          echo "::group::Changed files"; echo "$all"; echo "::endgroup::"
+          echo "::group::Changed beyond whitespace"; echo "$real"; echo "::endgroup::"
+
+          shared='^(packages/|package\.json$|bun\.lock$|\.github/workflows/ci\.yml$)'
+          match() { grep -qE "$1" <<<"$2" && echo true || echo false; }
+          {
+            echo "web=$(match "$shared|^apps/web/" "$real")"
+            echo "mobile=$(match "$shared|^(apps/mobile|patches)/" "$real")"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # oxfmt and oxlint for the whole repo, plus the single-React check. Runs for
+  # every PR: oxfmt also formats docs, YAML and JSON.
   lint:
     name: Lint
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

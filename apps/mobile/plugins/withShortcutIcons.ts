@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+
 import { type ConfigPlugin, withDangerousMod } from "expo/config-plugins";
 
 const DISC = "#303134";

@@ -8,9 +8,11 @@ import { Directory, Paths } from "expo-file-system";
 import { defaultDatabaseDirectory } from "expo-sqlite";
 import { AppState, Platform } from "react-native";
 import { create } from "zustand";
+
 import { DEVICE_BACKUP_KEY } from "@/storage/backup";
 import { deleteBackupCopy, refreshBackupCopy } from "@/storage/backupNative";
 import { openLibraryDatabase } from "@/storage/database";
+
 import { BackupExclusionNative } from "../../modules/backup-exclusion";
 import { getPrefs } from "./prefs";
 

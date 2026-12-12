@@ -1,6 +1,7 @@
 import { Globe, Music, Tv, Upload } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router";
+
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import ImportView from "@/pages/ImportView";
 import MapWorldView from "@/pages/MapWorldView";

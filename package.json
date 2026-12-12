@@ -1,11 +1,11 @@
 {
 	"name": "musalytics",
 	"private": true,
-	"type": "module",
 	"workspaces": [
 		"apps/*",
 		"packages/*"
 	],
+	"type": "module",
 	"scripts": {
 		"dev": "bun run --filter @musalytics/web dev",
 		"build": "bun run --filter '@musalytics/web...' build",
@@ -16,13 +16,25 @@
 		"golden:setup": "bun run --filter @musalytics/core golden:setup",
 		"golden": "bun run --filter @musalytics/core golden",
 		"bench:ab": "bun run --filter @musalytics/core bench:ab",
-		"lint": "biome lint .",
-		"check": "biome check . && bun scripts/check-single-react.ts",
-		"format": "biome format --write .",
-		"check:react": "bun scripts/check-single-react.ts"
+		"lint": "oxlint",
+		"check": "oxfmt --check && oxlint && bun scripts/check-single-react.ts",
+		"format": "oxfmt",
+		"lint:fix": "oxlint --fix",
+		"check:react": "bun scripts/check-single-react.ts",
+		"prepare": "husky"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.12"
+		"husky": "^9.1.7",
+		"lint-staged": "^17.7.0",
+		"oxfmt": "^0.82.0",
+		"oxlint": "^1.97.0"
+	},
+	"lint-staged": {
+		"*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}": [
+			"oxlint --fix",
+			"oxfmt --no-error-on-unmatched-pattern"
+		],
+		"!(*.{js,jsx,ts,tsx,mjs,cjs,mts,cts})": "oxfmt --no-error-on-unmatched-pattern"
 	},
 	"patchedDependencies": {
 		"react-native-skia@2.15.7": "patches/react-native-skia@2.15.7.patch"

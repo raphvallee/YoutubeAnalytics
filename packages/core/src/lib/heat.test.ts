@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { HEAT_RAMP, heatIntensities, rampColor } from "./heat";
 
 function brightness(hex: string): number {

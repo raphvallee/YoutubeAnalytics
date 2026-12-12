@@ -4,6 +4,7 @@ import {
 } from "@musalytics/core/analytics/widgets";
 import type { StreamRecord } from "@musalytics/core/model/types";
 import { heat, series } from "@musalytics/tokens";
+
 import {
 	EMPTY_ON_THIS_DAY,
 	rangeYear,

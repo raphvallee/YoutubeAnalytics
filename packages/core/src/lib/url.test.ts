@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { urlHostname, urlQueryParam } from "./url";
 
 describe("url helpers (no URL global)", () => {
@@ -37,9 +38,7 @@ describe("url helpers (no URL global)", () => {
 		// Test-only: Node / Bun have the URL global, core code must not use it.
 		const NodeURL = (
 			globalThis as unknown as {
-				URL: new (
-					url: string,
-				) => {
+				URL: new (url: string) => {
 					hostname: string;
 					searchParams: { get(n: string): string | null };
 				};

@@ -19,6 +19,7 @@ import {
 } from "@expo/ui/jetpack-compose";
 import type { ImageSourcePropType, ViewStyle } from "react-native";
 import { StyleSheet, View } from "react-native";
+
 import { colors } from "@/theme";
 import { uiIcons } from "@/theme/uiIcons";
 

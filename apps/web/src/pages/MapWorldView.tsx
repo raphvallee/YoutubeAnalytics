@@ -4,6 +4,7 @@ import { SERIES_COLORS } from "@musalytics/core/lib/palette";
 import type { ArtistOrigin } from "@musalytics/core/model/types";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+
 import { ChartCard } from "@/components/ChartCard";
 import {
 	type MapMode,

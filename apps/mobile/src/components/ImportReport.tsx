@@ -1,6 +1,8 @@
 import { StyleSheet, View } from "react-native";
+
 import type { ImportResult } from "@/import/store";
 import { fonts, space } from "@/theme";
+
 import { AppText } from "./AppText";
 import { Card } from "./Card";
 

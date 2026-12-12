@@ -7,6 +7,7 @@
 
 import { isoNumeric } from "@musalytics/core/lib/iso";
 import type { ArtistOrigin } from "@musalytics/core/model/types";
+
 import { formatCount } from "@/music/format";
 
 export type MapMode = "dots" | "heat" | "heat-plays";

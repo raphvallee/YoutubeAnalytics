@@ -10,9 +10,11 @@ import { memo, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useDerivedValue } from "react-native-reanimated";
 import { DashPathEffect, Line, Path, Skia, vec } from "react-native-skia";
+
 import { AppText } from "@/components/AppText";
 import { formatBucketKey, formatCount } from "@/music/format";
 import { colors, palette, space } from "@/theme";
+
 import { ChartTooltip } from "./ChartTooltip";
 import { niceMax, xAt, xLabelIndices } from "./geometry";
 import { PLOT_LEFT, PlotFrame, plotSize, usePlotWidth } from "./PlotFrame";

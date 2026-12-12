@@ -1,6 +1,7 @@
 import { OTHER_COLOR, SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { darkCssVars, otherColor, series } from "@musalytics/tokens";
 import { describe, expect, it } from "vitest";
+
 import css from "../index.css?raw";
 
 /** Parse the `--name: value;` declarations of the first `selector { ... }` block. */

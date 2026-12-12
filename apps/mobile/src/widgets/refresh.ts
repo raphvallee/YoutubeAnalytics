@@ -11,9 +11,11 @@
 
 import type { WidgetPayloads } from "@musalytics/core/analytics/widgets";
 import { Platform } from "react-native";
+
 import { callEngine } from "@/engine/runtime";
 import { WIDGET_RANGE_KEY } from "@/settings/widgetRange";
 import { getPrefs } from "@/state/prefs";
+
 import { rangeYear, widgetUpdates } from "./payloads";
 import { CalendarWidget, OnThisDayWidget, TopArtistsWidget } from "./widgets";
 

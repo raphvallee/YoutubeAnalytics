@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+
 import { tabStackOptions } from "@/navigation/stackOptions";
 
 export default function VideosStack() {

@@ -1,6 +1,7 @@
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps } from "react";
 import type { ColorValue, StyleProp, ViewStyle } from "react-native";
+
 import { colors } from "@/theme";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];

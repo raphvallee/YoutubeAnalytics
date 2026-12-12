@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
 import { Skeleton } from "@/components/Skeleton";
@@ -30,7 +31,7 @@ export default function OnThisDaySheet() {
 	const generation = useDatasetStore((s) => s.packGeneration);
 	const [today, setToday] = useState<Today | null>(null);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: a new pack generation means a new answer.
+	// oxlint-disable-next-line react/exhaustive-deps -- a new pack generation means a new answer.
 	useEffect(() => {
 		if (status !== "ready" && status !== "empty") return;
 		let live = true;

@@ -19,8 +19,10 @@ import {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { hapticSelection } from "@/lib/haptics";
 import { CaptureContext } from "@/share/CaptureContext";
+
 import { indexAtX } from "./geometry";
 
 export interface Scrub {

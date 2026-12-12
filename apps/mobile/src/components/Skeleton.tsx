@@ -10,6 +10,7 @@ import Animated, {
 	withRepeat,
 	withTiming,
 } from "react-native-reanimated";
+
 import { colors, radius } from "@/theme";
 
 export type SkeletonProps = {

@@ -1,5 +1,6 @@
 import { formatDuration } from "@musalytics/core/lib/format";
 import { series, colors as tokenColors } from "@musalytics/tokens";
+
 import { colors, maxContentWidth, navigationTheme, palette } from "../index";
 
 describe("mobile theme", () => {

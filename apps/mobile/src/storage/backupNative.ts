@@ -5,6 +5,7 @@
 
 import { Directory, File, Paths } from "expo-file-system";
 import { defaultDatabaseDirectory } from "expo-sqlite";
+
 import { BACKUP_DIR_NAME, BACKUP_FILE_NAME, writeBackupCopy } from "./backup";
 import type { SqlDb } from "./sql";
 

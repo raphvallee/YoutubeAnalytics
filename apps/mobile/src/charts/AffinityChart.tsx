@@ -1,4 +1,4 @@
-import { affinityChartLabel } from "@musalytics/core/lib/chartLabels";
+import type { SeriesPoint } from "@musalytics/core/analytics/queries";
 /**
  * Artist play frequency (web `ArtistAffinityChart`, §4 "Artist affinity chart
  * with Brush zoom": pinch / pan on the chart + range handle).
@@ -9,8 +9,7 @@ import { affinityChartLabel } from "@musalytics/core/lib/chartLabels";
  * bucket bounds change (for the x labels). Long-press scrubs, double-tap
  * resets the zoom.
  */
-
-import type { SeriesPoint } from "@musalytics/core/analytics/queries";
+import { affinityChartLabel } from "@musalytics/core/lib/chartLabels";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -30,9 +29,11 @@ import {
 	vec,
 } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { AppText } from "@/components/AppText";
 import { formatBucketKey, formatCount } from "@/music/format";
 import { colors, palette, space } from "@/theme";
+
 import { ChartTooltip } from "./ChartTooltip";
 import { niceMax, xLabelIndices } from "./geometry";
 import { PLOT_LEFT, PlotFrame, plotSize, usePlotWidth } from "./PlotFrame";
@@ -64,7 +65,7 @@ export const AffinityChart = memo(function AffinityChart({
 	const w1 = useSharedValue(last);
 	const [win, setWin] = useState<[number, number]>([0, last]);
 	// A new series (another range or artist) starts unzoomed.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `points` is the trigger
+	// oxlint-disable-next-line react/exhaustive-deps -- `points` is the trigger
 	useEffect(() => {
 		w0.value = 0;
 		w1.value = last;

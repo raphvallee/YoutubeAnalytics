@@ -1,5 +1,6 @@
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+
 import { syntheticStreams } from "../fixtures/synthetic";
 import type { ArtistOrigin, DatasetMeta, LikedTrack } from "../model/types";
 import type { ByteSource } from "../ports";
