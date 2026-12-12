@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { clearDataset, getDatasetMeta } from "@/db/db";
 import {
 	classifyFiles,
+	exportLibraryFile,
 	type IngestProgress,
 	type IngestResult,
 	ingestFiles,
@@ -384,6 +385,36 @@ export default function ImportView() {
 		}
 	}, [busy, startImport]);
 
+	const [exporting, setExporting] = useState(false);
+	const [exported, setExported] = useState<string | null>(null);
+	/** Library export file (MOBILE.md §6.9), built in the worker, downloaded here. */
+	const onExport = useCallback(async () => {
+		setExporting(true);
+		setExported(null);
+		setError(null);
+		try {
+			const file = await exportLibraryFile();
+			const url = URL.createObjectURL(
+				new Blob([file.bytes], { type: "application/zip" }),
+			);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = file.name;
+			document.body.append(a);
+			a.click();
+			a.remove();
+			// Revoke on the next task: the download has started by then.
+			setTimeout(() => URL.revokeObjectURL(url), 0);
+			setExported(
+				`Saved ${file.name}: ${file.counts.streams.toLocaleString()} streams, ${file.counts.likes.toLocaleString()} liked tracks, ${file.counts.origins.toLocaleString()} artist origins.`,
+			);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : String(err));
+		} finally {
+			setExporting(false);
+		}
+	}, []);
+
 	const onClear = useCallback(async () => {
 		if (
 			!window.confirm(
@@ -408,10 +439,10 @@ export default function ImportView() {
 			<div>
 				<h1 className="text-2xl font-semibold">Import</h1>
 				<p className="text-sm text-muted-foreground">
-					Drop files from your Google Takeout export. Each file is identified by
-					its contents, not its name, so you can add exports from different
-					dates without renaming anything. Files are parsed entirely in your
-					browser - nothing is uploaded anywhere.
+					Drop files from your Google Takeout export, or a Musalytics library
+					file. Each file is identified by its contents, not its name, so you
+					can add exports from different dates without renaming anything. Files
+					are parsed entirely in your browser - nothing is uploaded anywhere.
 				</p>
 			</div>
 
@@ -434,7 +465,7 @@ export default function ImportView() {
 				<input
 					ref={inputRef}
 					type="file"
-					accept=".json,.csv,application/json,text/csv"
+					accept=".json,.csv,.zip,application/json,text/csv,application/zip"
 					multiple
 					className="hidden"
 					onChange={onPick}
@@ -506,6 +537,14 @@ export default function ImportView() {
 								<dt className="text-muted-foreground">Liked tracks added</dt>
 								<dd className="text-right font-mono">
 									{result.summary.likesWritten.toLocaleString()}
+								</dd>
+							</>
+						)}
+						{result.summary.originsWritten > 0 && (
+							<>
+								<dt className="text-muted-foreground">Artist origins added</dt>
+								<dd className="text-right font-mono">
+									{result.summary.originsWritten.toLocaleString()}
 								</dd>
 							</>
 						)}
@@ -607,6 +646,32 @@ export default function ImportView() {
 			<SnapshotManager />
 
 			<OriginLookupCard />
+
+			<div className="rounded-lg border p-4">
+				<div className="flex items-center justify-between gap-4">
+					<div>
+						<h2 className="font-medium">Library file</h2>
+						<p className="text-sm text-muted-foreground">
+							Download your whole library - streams, liked tracks and artist
+							origins - as one file. Import it in the Musalytics app or in
+							another browser by dropping it above.
+						</p>
+					</div>
+					<Button
+						variant="secondary"
+						size="sm"
+						disabled={busy || exporting || !meta}
+						onClick={() => void onExport()}
+					>
+						{exporting ? "Exporting…" : "Export library"}
+					</Button>
+				</div>
+				{exported && (
+					<p role="status" className="mt-2 text-xs text-muted-foreground">
+						{exported}
+					</p>
+				)}
+			</div>
 
 			<div className="rounded-lg border p-4 text-sm">
 				<h2 className="mb-2 font-medium">Browser storage</h2>

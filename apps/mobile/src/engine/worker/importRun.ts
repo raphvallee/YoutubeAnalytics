@@ -17,6 +17,11 @@
  * Pure TypeScript over `@musalytics/core`, so Jest runs it directly.
  */
 
+import { decodePack } from "@musalytics/core/codec/datasetPack";
+import {
+	decodeLibraryFile,
+	libraryProvenance,
+} from "@musalytics/core/codec/libraryFile";
 import { sha1HexSync } from "@musalytics/core/hash/sha1";
 import { JsonArrayStream } from "@musalytics/core/ingestion/arrayStream";
 import {
@@ -38,6 +43,7 @@ import {
 	type ZipEntry,
 } from "@musalytics/core/ingestion/zip";
 import {
+	type ArtistOrigin,
 	DATASET_SCHEMA_VERSION,
 	type DatasetMeta,
 	type LikedTrack,
@@ -148,6 +154,8 @@ interface FileState {
 	stats: NormalizeStats;
 	/** Playlist files: the text, decoded as it streams. */
 	text: string[];
+	/** Library files: the raw bytes, decoded whole when the file ends. */
+	bin: Uint8Array[] | null;
 	utf8: Utf8StreamDecoder;
 	error: string | null;
 }
@@ -166,6 +174,8 @@ export interface ImportSummary extends DatasetMeta {
 	replaced: boolean;
 	likesWritten: number;
 	likesTotal: number;
+	/** Artist origins added or refreshed (filled in by the commit). */
+	originsWritten: number;
 }
 
 export type FinishAnswer<P> =
@@ -176,6 +186,8 @@ export type FinishAnswer<P> =
 			summary: ImportSummary;
 			/** Likes to commit (existing upserted with new ones), null if none. */
 			likes: LikedTrack[] | null;
+			/** Artist origins from library files, merged at commit; null if none. */
+			origins: ArtistOrigin[] | null;
 			verdicts: FileVerdict[];
 	  }
 	| { ok: false; message: string; verdicts: FileVerdict[] };
@@ -248,8 +260,11 @@ export class ImportRun {
 	private readonly rows: StreamRecord[] = [];
 	private readonly stats = emptyStats();
 	private readonly likes: LikedTrack[] = [];
+	private readonly origins: ArtistOrigin[] = [];
 	private readonly verdicts: FileVerdict[] = [];
 	private totalEntries = 0;
+	/** Provenance library files bring on top of their rows. */
+	private readonly library = { files: 0, dropped: 0, duplicates: 0 };
 	private file: FileState | null = null;
 
 	/** Start a file. `entry` is set when the bytes are a zip entry's data. */
@@ -262,6 +277,7 @@ export class ImportRun {
 			rows: [],
 			stats: emptyStats(),
 			text: [],
+			bin: verdict.role === "library" ? [] : null,
 			utf8: createUtf8Decoder(),
 			error: null,
 		};
@@ -295,7 +311,9 @@ export class ImportRun {
 	}
 
 	private feed(file: FileState, piece: Uint8Array, final: boolean): void {
-		if (file.stream) {
+		if (file.bin) {
+			if (piece.length > 0) file.bin.push(piece);
+		} else if (file.stream) {
 			file.stream.feedBytes(piece);
 			if (final) file.stream.end();
 		} else {
@@ -359,6 +377,15 @@ export class ImportRun {
 					reason: `Watch history - ${file.rows.length.toLocaleString()} of ${entries.toLocaleString()} rows kept.`,
 				};
 			}
+		} else if (verdict.role === "library") {
+			const reason = file.error ?? this.addLibrary(file);
+			if (reason !== null) {
+				verdict = {
+					...verdict,
+					role: "unknown",
+					reason: `${reason} - skipped.`,
+				};
+			}
 		} else if (verdict.role === "playlist") {
 			const parsed =
 				file.error === null
@@ -380,6 +407,48 @@ export class ImportRun {
 		}
 		this.verdicts.push(verdict);
 		return verdict;
+	}
+
+	/**
+	 * Decode a whole library file into the run: rows (first row with an id
+	 * wins, as for any file), likes, origins and its provenance. Returns the
+	 * error message, or null when it was added.
+	 */
+	private addLibrary(file: FileState): string | null {
+		const parts = file.bin ?? [];
+		let size = 0;
+		for (const p of parts) size += p.length;
+		const bytes = new Uint8Array(size);
+		let at = 0;
+		for (const p of parts) {
+			bytes.set(p, at);
+			at += p.length;
+		}
+		file.bin = null;
+		let rows: StreamRecord[];
+		try {
+			const contents = decodeLibraryFile(bytes);
+			rows = decodePack(contents.pack);
+			for (const l of contents.likes) this.likes.push(l);
+			for (const o of contents.origins) this.origins.push(o);
+			const provenance = libraryProvenance(contents.manifest);
+			this.library.files += provenance.fileCount;
+			this.library.dropped += provenance.droppedCount;
+			this.library.duplicates += provenance.duplicateCount;
+			this.stats.prefixesSeen = unionPrefixes(
+				this.stats.prefixesSeen,
+				provenance.prefixesSeen,
+			);
+		} catch (err) {
+			return err instanceof Error ? err.message : String(err);
+		}
+		this.totalEntries += rows.length;
+		for (const r of rows) {
+			if (this.ids.has(r.id)) continue;
+			this.ids.add(r.id);
+			this.rows.push(r);
+		}
+		return null;
 	}
 
 	/** Rows kept so far across finished files. */
@@ -421,15 +490,23 @@ export class ImportRun {
 		const before = mode === "add" ? args.before : null;
 		const merged = mergeRecords(args.existing, this.rows, mode);
 		const overlapCount = mode === "add" ? this.rows.length - merged.added : 0;
-		const usedCount = verdicts.filter((v) => v.role !== "unknown").length;
+		// A library file counts the files its library was built from.
+		const usedCount =
+			verdicts.filter(
+				(v) => v.role === "watch-history" || v.role === "playlist",
+			).length + this.library.files;
 		const meta = aggregateMeta(merged.records);
 		meta.importedAt = args.now;
 		meta.fileCount = before ? before.fileCount + usedCount : usedCount;
-		meta.droppedCount = this.stats.droppedCount + (before?.droppedCount ?? 0);
+		meta.droppedCount =
+			this.stats.droppedCount +
+			this.library.dropped +
+			(before?.droppedCount ?? 0);
 		meta.duplicateCount =
 			this.totalEntries -
 			this.rows.length -
 			this.stats.droppedCount +
+			this.library.duplicates +
 			(before?.duplicateCount ?? 0);
 		meta.prefixesSeen = unionPrefixes(
 			before?.prefixesSeen,
@@ -450,8 +527,10 @@ export class ImportRun {
 				replaced: mode === "replace",
 				likesWritten: this.likes.length,
 				likesTotal: likes?.length ?? args.existingLikes.length,
+				originsWritten: 0,
 			},
 			likes,
+			origins: this.origins.length > 0 ? this.origins : null,
 			verdicts,
 			records: merged.records,
 		};

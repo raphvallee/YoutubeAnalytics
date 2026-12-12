@@ -55,7 +55,7 @@ export async function runImport(
 				entry: item.source.kind === "zipEntry" ? item.source.entry : null,
 			});
 			if (verdict.role !== "unknown") {
-				if (verdict.role === "watch-history") {
+				if (verdict.role === "watch-history" || verdict.role === "library") {
 					progress({ phase: "normalize", fileIndex, fileCount });
 				}
 				await streamSource(

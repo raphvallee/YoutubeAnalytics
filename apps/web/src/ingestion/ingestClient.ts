@@ -6,9 +6,10 @@
 import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import type { IngestProgress } from "@musalytics/core/ingestion/progressText";
 import type { CommitOptions, IngestSummary } from "@/db/db";
+import type { LibraryExport } from "@/db/library";
 import type { IngestRequest, IngestResponse } from "./ingestion.worker";
 
-export type { IngestProgress };
+export type { IngestProgress, LibraryExport };
 
 export interface IngestResult {
 	summary: IngestSummary;
@@ -87,6 +88,27 @@ export function ingestFiles(
 			reject(new Error(event.message || "Worker crashed"));
 		};
 		const request: IngestRequest = { type: "ingest", files, options };
+		worker.postMessage(request);
+	});
+}
+
+/**
+ * Build the library export file (docs/MOBILE.md §6.9) in the worker, which
+ * reads IndexedDB itself, and hand back its bytes and suggested name.
+ */
+export function exportLibraryFile(
+	createdAt = Date.now(),
+): Promise<LibraryExport> {
+	return new Promise((resolve, reject) => {
+		const worker = newWorker();
+		worker.onmessage = onMessage(worker, resolve, reject, {}, (msg) =>
+			msg.type === "exported" ? msg.file : null,
+		);
+		worker.onerror = (event) => {
+			worker.terminate();
+			reject(new Error(event.message || "Worker crashed"));
+		};
+		const request: IngestRequest = { type: "exportLibrary", createdAt };
 		worker.postMessage(request);
 	});
 }

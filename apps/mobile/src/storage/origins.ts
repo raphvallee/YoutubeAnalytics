@@ -32,6 +32,42 @@ export async function putOrigin(db: SqlDb, row: ArtistOrigin): Promise<void> {
 	);
 }
 
+/**
+ * Rows of `incoming` that would change the cache: new artists, or a more
+ * recent lookup than the cached one (core `mergeOrigins` rule).
+ */
+export function newerOrigins(
+	existing: readonly ArtistOrigin[],
+	incoming: readonly ArtistOrigin[],
+): ArtistOrigin[] {
+	const have = new Map(existing.map((o) => [o.artistKey, o.resolvedAt]));
+	const byKey = new Map<string, ArtistOrigin>();
+	for (const o of incoming) {
+		const cached = have.get(o.artistKey);
+		const seen = byKey.get(o.artistKey);
+		if (cached !== undefined && o.resolvedAt <= cached) continue;
+		if (seen && o.resolvedAt <= seen.resolvedAt) continue;
+		byKey.set(o.artistKey, o);
+	}
+	return [...byKey.values()];
+}
+
+/**
+ * Upsert rows from a library file. The SQL keeps a row the lookup resolved
+ * more recently, even if it landed after `newerOrigins` ran.
+ */
+export async function putOriginsIfNewer(
+	db: SqlDb,
+	rows: readonly ArtistOrigin[],
+): Promise<void> {
+	for (const row of rows) {
+		await db.runAsync(
+			"INSERT INTO artist_origins (artist_key, value, resolved_at) VALUES (?, ?, ?) ON CONFLICT(artist_key) DO UPDATE SET value = excluded.value, resolved_at = excluded.resolved_at WHERE excluded.resolved_at > artist_origins.resolved_at",
+			[row.artistKey, JSON.stringify(row), row.resolvedAt],
+		);
+	}
+}
+
 export async function clearOrigins(db: SqlDb): Promise<void> {
 	await db.runAsync("DELETE FROM artist_origins", []);
 }

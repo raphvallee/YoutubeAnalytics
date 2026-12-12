@@ -10,6 +10,7 @@ import { Alert } from "react-native";
 import { callEngine } from "@/engine/runtime";
 import { fileByteSource, newId } from "@/lib/ports";
 import { useDatasetStore } from "@/state/dataset";
+import { useOriginsStore } from "@/state/origins";
 import { getPrefs } from "@/state/prefs";
 import { openLibraryDatabase } from "@/storage/database";
 import { nativePackFiles } from "@/storage/packFilesNative";
@@ -41,8 +42,14 @@ export const useImportStore = createImportStore({
 		open: (uri) => fileByteSource(new File(uri)),
 	},
 	currentMeta: () => useDatasetStore.getState().meta,
-	commit: (pack, meta, likes) =>
-		useDatasetStore.getState().commitPending(pack, meta, likes),
+	commit: async (pack, meta, likes, origins) => {
+		const written = await useDatasetStore
+			.getState()
+			.commitPending(pack, meta, likes, origins);
+		// The map and the origins row read the in-memory cache.
+		if (written > 0) await useOriginsStore.getState().reloadCache();
+		return written;
+	},
 	snapshot: async (name) => {
 		await saveSnapshot(
 			{

@@ -8,6 +8,7 @@ import {
 	looksLikePlaylistEntry,
 	scanArrayPrefix,
 	signatureText,
+	tallyLine,
 	tallyVerdicts,
 } from "./detect";
 
@@ -325,7 +326,22 @@ describe("tallyVerdicts", () => {
 					signature: null,
 				},
 			]),
-		).toEqual({ histories: 2, playlists: 1, skipped: 1 });
+		).toEqual({ histories: 2, playlists: 1, libraries: 0, skipped: 1 });
+	});
+
+	it("words the header like the web always has, plus library files", () => {
+		expect(
+			tallyLine({ histories: 2, playlists: 1, libraries: 0, skipped: 1 }),
+		).toBe("2 history files, 1 playlist, 1 skipped");
+		expect(
+			tallyLine({ histories: 0, playlists: 0, libraries: 0, skipped: 2 }),
+		).toBe("0 history files, 2 skipped");
+		expect(
+			tallyLine({ histories: 0, playlists: 0, libraries: 1, skipped: 0 }),
+		).toBe("1 library file");
+		expect(
+			tallyLine({ histories: 1, playlists: 0, libraries: 2, skipped: 0 }),
+		).toBe("1 history file, 2 library files");
 	});
 });
 

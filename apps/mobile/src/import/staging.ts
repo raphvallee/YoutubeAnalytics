@@ -13,6 +13,8 @@
 import {
 	disambiguateNames,
 	type FileVerdict,
+	tallyLine,
+	tallyVerdicts,
 } from "@musalytics/core/ingestion/detect";
 import type { ImportSource, PickedFile } from "./sources";
 
@@ -111,26 +113,17 @@ export function tallyText(rows: readonly StagedRow[]): {
 	nothingUsable: boolean;
 	text: string;
 } {
-	let histories = 0;
-	let playlists = 0;
-	let skipped = 0;
-	let checking = false;
-	for (const r of rows) {
-		if (r.verdict === null) checking = true;
-		else if (r.verdict.role === "watch-history") histories++;
-		else if (r.verdict.role === "playlist") playlists++;
-		else skipped++;
-	}
-	const text = checking
-		? "Checking files…"
-		: `${histories} history file${histories === 1 ? "" : "s"}` +
-			(playlists > 0
-				? `, ${playlists} playlist${playlists === 1 ? "" : "s"}`
-				: "") +
-			(skipped > 0 ? `, ${skipped} skipped` : "");
+	const checking = rows.some((r) => r.verdict === null);
+	const tally = tallyVerdicts(
+		rows.flatMap((r) => (r.verdict ? [r.verdict] : [])),
+	);
 	return {
 		checking,
-		nothingUsable: !checking && histories === 0 && playlists === 0,
-		text,
+		nothingUsable:
+			!checking &&
+			tally.histories === 0 &&
+			tally.playlists === 0 &&
+			tally.libraries === 0,
+		text: checking ? "Checking files…" : tallyLine(tally),
 	};
 }

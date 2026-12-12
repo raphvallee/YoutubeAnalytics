@@ -53,6 +53,8 @@ export interface OriginsState {
 	setEnabled(on: boolean): void;
 	markNoticeSeen(): void;
 	clearCache(): Promise<void>;
+	/** Re-read the cache from disk (after a library import wrote to it). */
+	reloadCache(): Promise<void>;
 }
 
 let controller: AbortController | null = null;
@@ -247,6 +249,11 @@ export const useOriginsStore = create<OriginsState>((set, get) => ({
 	markNoticeSeen() {
 		void getPrefs().then((prefs) => prefs.set(NOTICE_KEY, "1"));
 		set({ noticeSeen: true });
+	},
+
+	async reloadCache() {
+		const db = await openLibraryDatabase();
+		set({ cache: await readOrigins(db) });
 	},
 
 	async clearCache() {

@@ -16,6 +16,7 @@ import { exampleBytes } from "@/import/example";
 import { useIncomingFiles } from "@/import/incoming";
 import type { PickedFile } from "@/import/sources";
 import { pickedFromUri, useImportStore } from "@/import/useImport";
+import { ExportLibraryRow } from "@/library/ExportLibraryRow";
 import {
 	DatasetCard,
 	LikesCard,
@@ -240,14 +241,7 @@ export default function LibraryScreen() {
 
 			<Card title="On this phone">
 				<OriginsRow />
-				{/* TODO(M9): library export file (§6.9). Replace this row's
-				    subtitle and add onPress once the M9 export module exists. */}
-				<ListRow
-					title="Export library"
-					subtitle="Coming in a later version"
-					testID="library-export"
-					last
-				/>
+				<ExportLibraryRow last />
 			</Card>
 		</Screen>
 	);

@@ -10,7 +10,11 @@
 
 import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import type { IngestProgress } from "@musalytics/core/ingestion/progressText";
-import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import type {
+	ArtistOrigin,
+	DatasetMeta,
+	LikedTrack,
+} from "@musalytics/core/model/types";
 import { create } from "zustand";
 import type { EncodedPack } from "@/engine/worker/engineCore";
 import type { ImportMode, ImportSummary } from "@/engine/worker/importRun";
@@ -39,11 +43,13 @@ export interface ImportEnv {
 	deps: ImportDeps;
 	/** Committed dataset meta, null when the library is empty. */
 	currentMeta(): DatasetMeta | null;
+	/** Resolves with the artist-origin rows the commit added or refreshed. */
 	commit(
 		pack: EncodedPack,
 		meta: DatasetMeta,
 		likes: LikedTrack[] | null,
-	): Promise<void>;
+		origins: ArtistOrigin[] | null,
+	): Promise<number>;
 	/** Save the current dataset as a snapshot (before a replace). */
 	snapshot(name: string): Promise<void>;
 	/** Destructive confirm with the real numbers; true to go ahead. */
@@ -135,6 +141,16 @@ export function createImportStore(env: ImportEnv) {
 				);
 				return;
 			}
+			if (expanded.kind === "library") {
+				commitRows(
+					patchRow(get().rows, key, {
+						source: expanded.source,
+						verdict: expanded.verdict,
+						signature: expanded.verdict.signature,
+					}),
+				);
+				return;
+			}
 			if (expanded.kind === "file") {
 				commitRows(patchRow(get().rows, key, { source: expanded.source }));
 				await classifyRow(key, expanded.source);
@@ -194,9 +210,17 @@ export function createImportStore(env: ImportEnv) {
 					onProgress: (progress) => set({ progress }),
 				});
 				if (!finish.ok) throw new Error(finish.message);
-				await env.commit(finish.pack, finish.meta, finish.likes);
+				const originsWritten = await env.commit(
+					finish.pack,
+					finish.meta,
+					finish.likes,
+					finish.origins,
+				);
 				set({
-					result: { summary: finish.summary, verdicts: finish.verdicts },
+					result: {
+						summary: { ...finish.summary, originsWritten },
+						verdicts: finish.verdicts,
+					},
 				});
 				env.feedback("success");
 			} catch (err) {

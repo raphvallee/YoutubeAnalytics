@@ -9,7 +9,11 @@
  */
 
 import { resetSeriesColors } from "@musalytics/core/lib/palette";
-import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import type {
+	ArtistOrigin,
+	DatasetMeta,
+	LikedTrack,
+} from "@musalytics/core/model/types";
 import { create } from "zustand";
 import { analytics } from "@/engine/client";
 import { startLongTaskMonitor } from "@/engine/longTasks";
@@ -22,6 +26,7 @@ import {
 } from "@/storage/commit";
 import { openLibraryDatabase } from "@/storage/database";
 import { clearLikes, readLikes, replaceLikes } from "@/storage/likes";
+import { newerOrigins, readOrigins } from "@/storage/origins";
 import { STREAMS } from "@/storage/packFiles";
 import { nativePackFiles } from "@/storage/packFilesNative";
 
@@ -58,12 +63,15 @@ interface DatasetState {
 	 * Commit the pack the engine holds as pending (from `merge` or the dev
 	 * `synth`), then let the engine adopt it. All or nothing: on failure the
 	 * engine drops the pending rows and the previous library stays.
+	 * Origins (from a library file) land in the same transaction; resolves
+	 * with how many cache rows they added or refreshed.
 	 */
 	commitPending(
 		pack: EncodedPack,
 		meta: DatasetMeta,
 		likes: LikedTrack[] | null,
-	): Promise<void>;
+		origins?: ArtistOrigin[] | null,
+	): Promise<number>;
 	/** "Clear data": drop the rows and meta (likes and snapshots stay). */
 	clear(): Promise<void>;
 	/** Replace the likes (playlist upload); empty clears them. */
@@ -142,10 +150,14 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 
 	invalidate: () => get().load(),
 
-	async commitPending(pack, meta, likes) {
+	async commitPending(pack, meta, likes, origins) {
 		const db = await openLibraryDatabase();
 		let generation: number;
+		let changed: ArtistOrigin[] = [];
 		try {
+			if (origins && origins.length > 0) {
+				changed = newerOrigins(await readOrigins(db), origins);
+			}
 			generation = await commitDataset(
 				{ db, files, now: Date.now },
 				{
@@ -156,6 +168,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 					},
 					meta,
 					likes,
+					origins: changed,
 				},
 			);
 		} catch (err) {
@@ -177,6 +190,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			packGeneration: generation,
 			...(likes === null ? {} : { likesCount: likes.length }),
 		});
+		return changed.length;
 	},
 
 	async clear() {

@@ -4,6 +4,7 @@ import {
 	formatDuration,
 } from "@musalytics/core/lib/format";
 import { ORIGIN_TTL_MONTHS } from "@musalytics/core/origins/origins";
+import { getDocumentAsync } from "expo-document-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import { openBrowserAsync } from "expo-web-browser";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -20,6 +21,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
 import { Menu } from "@/components/Menu";
+import { pickedFromUri, useImportStore } from "@/import/useImport";
+import { ExportLibraryRow } from "@/library/ExportLibraryRow";
 import { formatCount } from "@/music/format";
 import { CONTACT_URL } from "@/origins/http";
 import { usePrivacyStore } from "@/privacy/store";
@@ -45,6 +48,29 @@ import {
 } from "@/theme";
 import { statusLine } from "@/update/gate";
 import { INSTALLED_VERSION, useUpdateStore } from "@/update/store";
+
+/**
+ * Pick a library file and stage it on the Library tab, where the usual
+ * review (Add / Replace, snapshot before replace) takes over.
+ */
+async function pickLibraryFile(): Promise<boolean> {
+	const result = await getDocumentAsync({
+		type: ["application/zip", "application/x-zip-compressed", "*/*"],
+		copyToCacheDirectory: Platform.OS === "ios",
+	});
+	const asset = result.canceled ? undefined : result.assets[0];
+	if (!asset) return false;
+	const picked = pickedFromUri(asset.uri);
+	await useImportStore.getState().stage([
+		{
+			...picked,
+			name: asset.name || picked.name,
+			size: asset.size ?? picked.size,
+			lastModified: asset.lastModified ?? null,
+		},
+	]);
+	return true;
+}
 
 function Group({
 	title,
@@ -172,6 +198,10 @@ export default function SettingsScreen() {
 	const backup = useBackupStore();
 	const update = useUpdateStore();
 	const dataBytes = useAppDataSize();
+	const importLibraryFile = async () => {
+		// Back to the Library tab first, so the staged row is in view.
+		if (await pickLibraryFile()) router.back();
+	};
 	const [urlDraft, setUrlDraft] = useState<string | null>(null);
 	useEffect(() => {
 		void usePrivacyStore.getState().init();
@@ -326,10 +356,12 @@ export default function SettingsScreen() {
 						}
 						testID="storage-backup"
 					/>
-					{/* TODO(M9): export / import library file (§6.9). */}
+					<ExportLibraryRow testID="settings-export" />
 					<ListRow
-						title="Export / import library"
-						subtitle="Coming in a later version"
+						title="Import a library file"
+						subtitle="Add or replace, from a Musalytics export"
+						onPress={() => void importLibraryFile()}
+						testID="settings-import"
 						last
 					/>
 				</Group>

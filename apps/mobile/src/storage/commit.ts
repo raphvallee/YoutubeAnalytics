@@ -23,8 +23,13 @@
  * A crash before 3 leaves only a stray tmp file, which validation deletes.
  */
 
-import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import type {
+	ArtistOrigin,
+	DatasetMeta,
+	LikedTrack,
+} from "@musalytics/core/model/types";
 import { insertLikes } from "./likes";
+import { putOriginsIfNewer } from "./origins";
 import {
 	type PackFiles,
 	STREAMS,
@@ -60,6 +65,8 @@ export interface CommitInput {
 	meta: DatasetMeta;
 	/** Replaces the likes table when given; null leaves likes alone. */
 	likes: LikedTrack[] | null;
+	/** Artist origins from a library file, upserted when newer. */
+	origins?: readonly ArtistOrigin[] | null;
 }
 
 const DATASET_META_KEY = "dataset";
@@ -122,6 +129,7 @@ export async function commitDataset(
 		]);
 		await writeDatasetMeta(tx, meta);
 		if (input.likes !== null) await insertLikes(tx, input.likes);
+		if (input.origins) await putOriginsIfNewer(tx, input.origins);
 	});
 	rotate(files);
 	return generation;

@@ -28,6 +28,10 @@ import {
 } from "@musalytics/core/analytics/queries";
 import { decodePack, encodePack } from "@musalytics/core/codec/datasetPack";
 import {
+	encodeLibraryFile,
+	type LibraryPlatform,
+} from "@musalytics/core/codec/libraryFile";
+import {
 	syntheticStreams,
 	syntheticTakeoutEntries,
 } from "@musalytics/core/fixtures/synthetic";
@@ -41,6 +45,7 @@ import {
 import { resetTrackKeyMemo } from "@musalytics/core/ingestion/titleParse";
 import type { ZipEntry } from "@musalytics/core/ingestion/zip";
 import type {
+	ArtistOrigin,
 	DatasetMeta,
 	LikedTrack,
 	StreamRecord,
@@ -121,6 +126,20 @@ export type EngineCall =
 	 * `fresh` = artistKeys whose cached origin is still inside the TTL.
 	 */
 	| { op: "originTargets"; fresh: string[] }
+	/**
+	 * Library export file (§6.9): the committed pack bytes (read by the RN
+	 * runtime from disk), likes, origins and meta, zipped with checksums here
+	 * so the JS thread never compresses or hashes megabytes.
+	 */
+	| {
+			op: "libraryEncode";
+			pack: ArrayBuffer | null;
+			meta: DatasetMeta | null;
+			likes: LikedTrack[];
+			origins: ArtistOrigin[];
+			createdAt: number;
+			app: { platform: LibraryPlatform; version: string };
+	  }
 	/** Dev: timing splits of the music dashboard's parts on this runtime. */
 	| { op: "profile"; range: { from: number; to: number } };
 
@@ -406,6 +425,18 @@ export function engineCall(call: EngineCall): unknown {
 		}
 		case "profile":
 			return profileMusic(state.records, call.range);
+		case "libraryEncode": {
+			const t0 = now();
+			const bytes = encodeLibraryFile({
+				pack: call.pack === null ? encodePack([]) : new Uint8Array(call.pack),
+				meta: call.meta,
+				likes: call.likes,
+				origins: call.origins,
+				createdAt: call.createdAt,
+				app: call.app,
+			});
+			return { bytes: toArrayBuffer(bytes), ms: now() - t0 };
+		}
 		case "classify":
 			return classifyBytes(call.input);
 		case "probeBegin":

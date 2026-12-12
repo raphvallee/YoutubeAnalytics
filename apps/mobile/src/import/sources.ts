@@ -13,6 +13,14 @@
  * with in-memory files and the engine called directly.
  */
 
+import {
+	describeLibrary,
+	isLibraryArchive,
+	LIBRARY_MANIFEST,
+	LibraryFileError,
+	librarySignature,
+	parseLibraryManifest,
+} from "@musalytics/core/codec/libraryFile";
 import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import {
 	CLASSIFY_HEAD_BYTES,
@@ -20,6 +28,7 @@ import {
 } from "@musalytics/core/ingestion/detect";
 import {
 	listZipEntries,
+	readZipEntryBytes,
 	takeoutEntries,
 	type ZipEntry,
 	zipEntryDataRange,
@@ -97,6 +106,11 @@ async function isZip(bytes: ByteSource): Promise<boolean> {
 
 export type Expanded =
 	| { kind: "file"; source: ImportSource }
+	/**
+	 * A Musalytics library file (§6.9): imported whole, its verdict comes
+	 * from the manifest (no worker classification).
+	 */
+	| { kind: "library"; source: ImportSource; verdict: FileVerdict }
 	/** A zip: its Takeout entries, possibly none. */
 	| { kind: "zip"; entries: ImportSource[] };
 
@@ -114,7 +128,21 @@ export async function expandPicked(
 				source: { kind: "file", uri: picked.uri, name: picked.name, size },
 			};
 		}
-		const entries = takeoutEntries(await listZipEntries(opened));
+		const all = await listZipEntries(opened);
+		if (isLibraryArchive(all)) {
+			const source: ImportSource = {
+				kind: "file",
+				uri: picked.uri,
+				name: picked.name,
+				size,
+			};
+			return {
+				kind: "library",
+				source,
+				verdict: await libraryVerdict(opened, all, picked.name),
+			};
+		}
+		const entries = takeoutEntries(all);
 		return {
 			kind: "zip",
 			entries: entries.map(({ entry }) => ({
@@ -127,6 +155,36 @@ export async function expandPicked(
 		};
 	} finally {
 		opened.close();
+	}
+}
+
+/** A library file's verdict from its manifest; unreadable ones are skipped. */
+async function libraryVerdict(
+	bytes: ByteSource,
+	entries: readonly ZipEntry[],
+	name: string,
+): Promise<FileVerdict> {
+	const entry = entries.find((e) => e.name === LIBRARY_MANIFEST) as ZipEntry;
+	try {
+		const manifest = parseLibraryManifest(
+			await readZipEntryBytes(bytes, entry),
+		);
+		return {
+			name,
+			size: bytes.size,
+			role: "library",
+			reason: describeLibrary(manifest),
+			signature: librarySignature(manifest),
+		};
+	} catch (err) {
+		if (!(err instanceof LibraryFileError)) throw err;
+		return {
+			name,
+			size: bytes.size,
+			role: "unknown",
+			reason: `${err.message} - skipped.`,
+			signature: null,
+		};
 	}
 }
 

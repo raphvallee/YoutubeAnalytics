@@ -1,5 +1,6 @@
 import {
 	type FileVerdict,
+	tallyLine,
 	tallyVerdicts,
 } from "@musalytics/core/ingestion/detect";
 import { Button } from "@/components/ui/button";
@@ -10,12 +11,14 @@ export type ImportMode = "add" | "replace";
 const ROLE_LABEL: Record<FileVerdict["role"], string> = {
 	"watch-history": "History",
 	playlist: "Playlist",
+	library: "Library",
 	unknown: "Skipped",
 };
 
 const ROLE_CLASS: Record<FileVerdict["role"], string> = {
 	"watch-history": "border-primary/40 bg-primary/10 text-foreground",
 	playlist: "border-border bg-accent/40 text-foreground",
+	library: "border-primary/40 bg-primary/10 text-foreground",
 	unknown: "border-destructive/40 bg-destructive/10 text-muted-foreground",
 };
 
@@ -73,24 +76,22 @@ export function ImportReview({
 	busy,
 	notice,
 }: ImportReviewProps) {
-	const { histories, playlists, skipped } = tallyVerdicts(
+	const tally = tallyVerdicts(
 		files.flatMap((f) => (f.verdict ? [f.verdict] : [])),
 	);
 	const checking = files.some((f) => f.verdict === null);
-	const nothingUsable = !checking && histories === 0 && playlists === 0;
+	const nothingUsable =
+		!checking &&
+		tally.histories === 0 &&
+		tally.playlists === 0 &&
+		tally.libraries === 0;
 
 	return (
 		<div className="rounded-lg border p-4">
 			<div className="mb-1 flex items-baseline justify-between gap-4">
 				<h2 className="font-medium">Ready to import</h2>
 				<p className="text-sm text-muted-foreground">
-					{checking
-						? "Checking files…"
-						: `${histories} history file${histories === 1 ? "" : "s"}` +
-							(playlists > 0
-								? `, ${playlists} playlist${playlists === 1 ? "" : "s"}`
-								: "") +
-							(skipped > 0 ? `, ${skipped} skipped` : "")}
+					{checking ? "Checking files…" : tallyLine(tally)}
 				</p>
 			</div>
 			<p className="mb-3 text-xs text-muted-foreground">
@@ -195,8 +196,8 @@ export function ImportReview({
 
 			{nothingUsable ? (
 				<p className="text-sm text-muted-foreground">
-					None of these files look like a Takeout export. Import is disabled so
-					your current data stays untouched.
+					None of these files look like a Takeout export or a Musalytics
+					library. Import is disabled so your current data stays untouched.
 				</p>
 			) : (
 				<p className="mb-3 text-xs text-muted-foreground">

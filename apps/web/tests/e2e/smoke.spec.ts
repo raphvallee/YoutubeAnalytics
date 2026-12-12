@@ -825,3 +825,77 @@ test("add mode keeps the earlier export; replace mode discards it", async ({
 	// The pre-import snapshot is there to restore from.
 	await expect(page.getByText(/Before replace -/)).toBeVisible();
 });
+
+/** The value next to a label in the imported-dataset panel. */
+function metaValue(page: Page, label: string) {
+	return page
+		.getByText(label, { exact: true })
+		.locator("xpath=following-sibling::dd[1]");
+}
+
+const META_LABELS = [
+	"Total streams",
+	"YouTube Music",
+	"YouTube",
+	"Unattributed music",
+	"Duplicates skipped",
+	"Dropped rows",
+	"Files imported",
+	"Date range",
+];
+
+test("a library file exported here imports into a fresh browser with the same numbers", async ({
+	page,
+	browser,
+}) => {
+	await page.goto(`${BASE}import`);
+	await importFiles(page, [FIXTURE, LIKED_CSV]);
+	await expect(totalStreams(page)).toHaveText("9", { timeout: 15_000 });
+	const before: string[] = [];
+	for (const label of META_LABELS) {
+		before.push(await metaValue(page, label).innerText());
+	}
+
+	const downloading = page.waitForEvent("download");
+	await page.getByRole("button", { name: "Export library" }).click();
+	const download = await downloading;
+	expect(download.suggestedFilename()).toMatch(
+		/^musalytics-library-\d{4}-\d{2}-\d{2}\.zip$/,
+	);
+	const saved = join(tmpdir(), `yt-analytics-${download.suggestedFilename()}`);
+	await download.saveAs(saved);
+	await expect(page.getByText(/9 streams, 2 liked tracks/)).toBeVisible();
+
+	// A fresh context is a fresh IndexedDB: another browser, or the phone.
+	const other = await browser.newContext();
+	const fresh = await other.newPage();
+	await fresh.goto(`${BASE}import`);
+	await fresh.setInputFiles('input[type="file"]', saved);
+	await expect(fresh.getByText("Ready to import")).toBeVisible({
+		timeout: 15_000,
+	});
+	await expect(fresh.getByText("1 library file")).toBeVisible();
+	await expect(fresh.getByText(/Musalytics library - 9 streams/)).toBeVisible();
+	await fresh.getByRole("button", { name: "Import", exact: true }).click();
+	await expect(totalStreams(fresh)).toHaveText("9", { timeout: 15_000 });
+	for (const [i, label] of META_LABELS.entries()) {
+		await expect(metaValue(fresh, label)).toHaveText(before[i] ?? "");
+	}
+	await expect(fresh.getByText("2 liked tracks stored.")).toBeVisible();
+
+	// Add mode on top of the same data changes nothing.
+	await fresh.setInputFiles('input[type="file"]', saved);
+	await fresh.getByRole("button", { name: "Import", exact: true }).click();
+	await expect(fresh.getByText("Added to dataset")).toBeVisible({
+		timeout: 15_000,
+	});
+	await expect(totalStreams(fresh)).toHaveText("9");
+
+	await fresh.goto(`${BASE}music`);
+	await expect(
+		fresh
+			.getByRole("region", { name: "Favorite artists" })
+			.getByRole("cell", { name: "Future", exact: true }),
+	).toBeVisible();
+	await other.close();
+});

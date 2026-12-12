@@ -13,6 +13,7 @@ import { SegmentedControl } from "./SegmentedControl";
 const ROLE_LABEL: Record<FileRole, string> = {
 	"watch-history": "History",
 	playlist: "Playlist",
+	library: "Library",
 	unknown: "Skipped",
 };
 
@@ -97,7 +98,7 @@ export function ImportReview({
 			) : null}
 			<AppText variant="caption" tone="muted">
 				{nothingUsable
-					? "None of these files look like a Takeout export. Import is disabled so your current data stays untouched."
+					? "None of these files look like a Takeout export or a Musalytics library. Import is disabled so your current data stays untouched."
 					: existing
 						? mode === "add"
 							? "Rows already in the library are matched by time + video id, so re-importing the same export changes nothing."
@@ -153,7 +154,8 @@ function StagedRowView({
 			<View
 				style={[
 					styles.badge,
-					role === "watch-history" && styles.badgeHistory,
+					(role === "watch-history" || role === "library") &&
+						styles.badgeHistory,
 					role === "playlist" && styles.badgePlaylist,
 					role === "unknown" && styles.badgeSkipped,
 				]}

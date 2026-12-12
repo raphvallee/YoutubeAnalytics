@@ -30,6 +30,9 @@ export function ImportReport({ result }: { result: ImportResult }) {
 			{summary.likesWritten > 0 ? (
 				<Line label="Liked tracks added" value={summary.likesWritten} />
 			) : null}
+			{summary.originsWritten > 0 ? (
+				<Line label="Artist origins added" value={summary.originsWritten} />
+			) : null}
 			{skipped.length > 0 ? (
 				<View style={styles.skipped}>
 					{skipped.map((v) => (

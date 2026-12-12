@@ -23,7 +23,12 @@
 import type { ByteSource, Sha1Hex } from "../ports";
 import { decodeUtf8 } from "../text/utf8";
 
-export type FileRole = "watch-history" | "playlist" | "unknown";
+/**
+ * What a staged file is. `library` is a Musalytics library export
+ * (codec/libraryFile.ts), recognized from its zip manifest rather than by
+ * this module's text classifier.
+ */
+export type FileRole = "watch-history" | "playlist" | "library" | "unknown";
 
 export interface FileVerdict {
 	name: string;
@@ -401,15 +406,40 @@ export function disambiguateNames(files: { name: string }[]): string[] {
 export function tallyVerdicts(verdicts: FileVerdict[]): {
 	histories: number;
 	playlists: number;
+	libraries: number;
 	skipped: number;
 } {
 	let histories = 0;
 	let playlists = 0;
+	let libraries = 0;
 	let skipped = 0;
 	for (const v of verdicts) {
 		if (v.role === "watch-history") histories++;
 		else if (v.role === "playlist") playlists++;
+		else if (v.role === "library") libraries++;
 		else skipped++;
 	}
-	return { histories, playlists, skipped };
+	return { histories, playlists, libraries, skipped };
+}
+
+/** The staging-list header ("2 history files, 1 playlist, 1 skipped"). */
+export function tallyLine(t: {
+	histories: number;
+	playlists: number;
+	libraries: number;
+	skipped: number;
+}): string {
+	const parts: string[] = [];
+	// A lone library file reads "1 library file", not "0 history files, ...".
+	if (t.histories > 0 || t.libraries === 0) {
+		parts.push(`${t.histories} history file${t.histories === 1 ? "" : "s"}`);
+	}
+	if (t.libraries > 0) {
+		parts.push(`${t.libraries} library file${t.libraries === 1 ? "" : "s"}`);
+	}
+	if (t.playlists > 0) {
+		parts.push(`${t.playlists} playlist${t.playlists === 1 ? "" : "s"}`);
+	}
+	if (t.skipped > 0) parts.push(`${t.skipped} skipped`);
+	return parts.join(", ");
 }

@@ -1,3 +1,4 @@
+import { mergeOrigins } from "@musalytics/core/codec/libraryFile";
 import {
 	type ArtistOrigin,
 	DATASET_SCHEMA_VERSION,
@@ -84,6 +85,8 @@ export interface IngestSummary extends DatasetMeta {
 	likesWritten: number;
 	/** Likes rows in the store after this run. */
 	likesTotal: number;
+	/** Artist-origin rows a library file added or refreshed. */
+	originsWritten: number;
 }
 
 interface Accumulator {
@@ -162,6 +165,11 @@ export interface CommitOptions {
 	mode: "replace" | "add";
 	/** Playlist rows discovered in the same drop, upserted by id. */
 	likes?: LikedTrack[];
+	/**
+	 * Artist origins from a library file, merged into the cache (the most
+	 * recently resolved row per artist wins).
+	 */
+	origins?: ArtistOrigin[];
 }
 
 /**
@@ -182,8 +190,10 @@ export async function commitDataset(
 ): Promise<IngestSummary> {
 	const { mode } = options;
 	const likes = options.likes ?? [];
+	const origins = options.origins ?? [];
 
-	return db.transaction("rw", db.streams, db.meta, db.likes, async () => {
+	const tables = [db.streams, db.meta, db.likes, db.artistOrigins];
+	return db.transaction("rw", tables, async () => {
 		const before = mode === "add" ? await getDatasetMeta() : undefined;
 
 		// Count the overlap so the report can say how much of the file was
@@ -204,6 +214,17 @@ export async function commitDataset(
 			for (let i = 0; i < likes.length; i += 5000) {
 				await db.likes.bulkPut(likes.slice(i, i + 5000));
 			}
+		}
+
+		let originsWritten = 0;
+		if (origins.length > 0) {
+			const existing = await db.artistOrigins.toArray();
+			const prior = new Map(existing.map((o) => [o.artistKey, o]));
+			const changed = mergeOrigins(existing, origins).filter(
+				(o) => prior.get(o.artistKey) !== o,
+			);
+			await db.artistOrigins.bulkPut(changed);
+			originsWritten = changed.length;
 		}
 
 		// Replace mode: the table now holds exactly `records`, so aggregate them
@@ -233,6 +254,7 @@ export async function commitDataset(
 			replaced: mode === "replace",
 			likesWritten: likes.length,
 			likesTotal: await db.likes.count(),
+			originsWritten,
 		};
 	});
 }

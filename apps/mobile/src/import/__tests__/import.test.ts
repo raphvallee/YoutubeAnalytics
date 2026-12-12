@@ -5,10 +5,15 @@
  * import specs use, so the numbers match the web smoke test.
  */
 
+import { mergeOrigins } from "@musalytics/core/codec/libraryFile";
 import { sha1HexNoble } from "@musalytics/core/hash/sha1";
 import { signatureOf } from "@musalytics/core/ingestion/detect";
 import { normalizeBatch } from "@musalytics/core/ingestion/normalize";
-import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import type {
+	ArtistOrigin,
+	DatasetMeta,
+	LikedTrack,
+} from "@musalytics/core/model/types";
 import { encodeUtf8 } from "@musalytics/core/text/utf8";
 import { zipSync } from "fflate";
 import type { EncodedPack } from "@/engine/worker/engineCore";
@@ -45,6 +50,9 @@ function harness(options: { confirm?: boolean } = {}) {
 	const prefs = new Map<string, string>();
 	const log = { snapshots: [] as string[], feedback: [] as string[] };
 	let meta: DatasetMeta | null = null;
+	let pack: ArrayBuffer | null = null;
+	let likesNow: LikedTrack[] = [];
+	let origins: ArtistOrigin[] = [];
 	let generation = 0;
 	engineCall({ op: "loadRows", rows: [], generation: 0 });
 	engineCall({ op: "setLikes", likes: [], generation: 0 });
@@ -62,11 +70,23 @@ function harness(options: { confirm?: boolean } = {}) {
 	const env: ImportEnv = {
 		deps,
 		currentMeta: () => meta,
-		commit: async (_pack: EncodedPack, m, likes: LikedTrack[] | null) => {
+		commit: async (
+			p: EncodedPack,
+			m,
+			likes: LikedTrack[] | null,
+			incoming: ArtistOrigin[] | null,
+		) => {
 			generation += 1;
 			engineCall({ op: "adoptPending", generation });
-			if (likes) engineCall({ op: "setLikes", likes, generation });
+			if (likes) {
+				engineCall({ op: "setLikes", likes, generation });
+				likesNow = likes;
+			}
 			meta = m;
+			pack = p.bytes;
+			const before = origins;
+			origins = mergeOrigins(origins, incoming ?? []);
+			return origins.filter((o) => !before.includes(o)).length;
 		},
 		snapshot: async (name) => {
 			log.snapshots.push(name);
@@ -91,6 +111,25 @@ function harness(options: { confirm?: boolean } = {}) {
 		prefs,
 		log,
 		meta: () => meta,
+		origins: () => origins,
+		setOrigins: (rows: ArtistOrigin[]) => {
+			origins = rows;
+		},
+		/** The library export file of what is committed (Library > Export). */
+		exportLibrary: () =>
+			new Uint8Array(
+				(
+					engineCall({
+						op: "libraryEncode",
+						pack,
+						meta,
+						likes: likesNow,
+						origins,
+						createdAt: Date.UTC(2026, 11, 11),
+						app: { platform: "android", version: "0.1.0" },
+					}) as { bytes: ArrayBuffer }
+				).bytes,
+			),
 		stats: () =>
 			engineCall({ op: "stats" }) as { rowCount: number; likes: number },
 	};
@@ -421,4 +460,90 @@ describe("import store", () => {
 		expect(seen).toContain("normalize");
 		expect(seen.at(-1)).toBe("persist");
 	});
+
+	it("moves a library through its export file: replace reproduces it, add changes nothing", async () => {
+		const a = harness();
+		await a.store
+			.getState()
+			.stage([a.put("a.json", FIXTURE), a.put("liked.csv", LIKED)]);
+		await a.store.getState().importStaged();
+		a.setOrigins([origin("future", 10, "Atlanta")]);
+		const file = a.exportLibrary();
+
+		// Another phone, already holding the second export: Replace.
+		const b = harness();
+		await b.store.getState().stage([b.put("second.json", SECOND)]);
+		await b.store.getState().importStaged();
+		b.setOrigins([origin("future", 99, "Fresher")]);
+		b.store.getState().setMode("replace");
+		await b.store
+			.getState()
+			.stage([b.put("musalytics-library-2026-12-11.zip", file)]);
+		const [row] = b.store.getState().rows;
+		expect(row?.verdict?.role).toBe("library");
+		expect(row?.verdict?.reason).toBe(
+			"Musalytics library - 9 streams, 2 liked tracks, 1 artist origins (exported 2026-12-11 from Android).",
+		);
+		await b.store.getState().importStaged();
+		expect(b.store.getState().error).toBeNull();
+		expect(b.log.snapshots).toHaveLength(1);
+		const { importedAt: _a, ...want } = a.meta() as DatasetMeta;
+		const { importedAt: _b, ...got } = b.meta() as DatasetMeta;
+		expect(got).toEqual(want);
+		expect(b.stats()).toMatchObject({ rowCount: 9, likes: 2 });
+		// The phone's own fresher lookup is kept.
+		expect(b.origins()[0]?.placeName).toBe("Fresher");
+		expect(b.store.getState().result?.summary).toMatchObject({
+			replaced: true,
+			rowCount: 9,
+			originsWritten: 0,
+		});
+
+		// Add mode: the same library again changes nothing.
+		b.store.getState().setMode("add");
+		await b.store.getState().stage([b.put("again.zip", file)]);
+		await b.store.getState().importStaged();
+		expect(b.store.getState().result?.summary).toMatchObject({
+			insertedCount: 0,
+			overlapCount: 9,
+			rowCount: 9,
+		});
+
+		// A fresh phone gets the origins too.
+		const c = harness();
+		await c.store.getState().stage([c.put("lib.zip", file)]);
+		await c.store.getState().importStaged();
+		expect(c.origins().map((o) => o.placeName)).toEqual(["Atlanta"]);
+		expect(c.store.getState().result?.summary.originsWritten).toBe(1);
+	});
+
+	it("a damaged library file is a skipped row", async () => {
+		const h = harness();
+		await h.store.getState().stage([h.put("a.json", FIXTURE)]);
+		await h.store.getState().importStaged();
+		const file = h.exportLibrary().slice();
+		file[200] = (file[200] as number) ^ 0xff;
+		const fresh = harness();
+		await fresh.store.getState().stage([fresh.put("bad.zip", file)]);
+		await fresh.store.getState().importStaged();
+		expect(fresh.store.getState().error).toMatch(/No watch-history rows/);
+		expect(fresh.meta()).toBeNull();
+	});
 });
+
+function origin(key: string, resolvedAt: number, place: string): ArtistOrigin {
+	return {
+		artistKey: key,
+		artistName: key,
+		mbid: null,
+		resolvedName: key,
+		precision: "city",
+		placeName: place,
+		subdivisionName: null,
+		countryName: "United States",
+		countryCode: "US",
+		lat: 33.7,
+		lng: -84.4,
+		resolvedAt,
+	};
+}

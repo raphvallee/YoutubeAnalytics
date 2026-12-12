@@ -18,7 +18,7 @@ name: Separate picks accumulate; a row can be removed and re-added
 - tapOn: "Remove e2e-takeout-fixture.json from this batch"
 - assertNotVisible: "1 history file, 1 skipped"
 - assertVisible: "0 history files, 1 skipped"
-- assertVisible: "None of these files look like a Takeout export. Import is disabled so your current data stays untouched."
+- assertVisible: "None of these files look like a Takeout export or a Musalytics library. Import is disabled so your current data stays untouched."
 - runFlow:
     file: ../subflows/stage.yaml
     env:

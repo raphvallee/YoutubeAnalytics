@@ -12,6 +12,15 @@
  * the first bad file.
  */
 
+import { decodePack } from "@musalytics/core/codec/datasetPack";
+import {
+	decodeLibraryFile,
+	describeLibrary,
+	LibraryFileError,
+	libraryProvenance,
+	librarySignature,
+	probeLibraryFile,
+} from "@musalytics/core/codec/libraryFile";
 import {
 	classifyTakeoutText,
 	type FileVerdict,
@@ -24,20 +33,26 @@ import {
 	type RawTakeoutEntry,
 } from "@musalytics/core/ingestion/normalize";
 import type { IngestPhase } from "@musalytics/core/ingestion/progressText";
-import type { LikedTrack } from "@musalytics/core/model/types";
+import type {
+	ArtistOrigin,
+	LikedTrack,
+	StreamRecord,
+} from "@musalytics/core/model/types";
 import {
 	type CommitOptions,
 	commitDataset,
 	type IngestStats,
 	type IngestSummary,
 } from "@/db/db";
+import { exportLibrary, type LibraryExport } from "@/db/library";
 import { blobByteSource, sha1Hex } from "@/lib/ports";
 
 export type { IngestPhase };
 
 export type IngestRequest =
 	| { type: "ingest"; files: File[]; options: CommitOptions }
-	| { type: "classify"; files: File[] };
+	| { type: "classify"; files: File[] }
+	| { type: "exportLibrary"; createdAt: number };
 
 export type IngestResponse =
 	| {
@@ -50,6 +65,7 @@ export type IngestResponse =
 	  }
 	| { type: "verdicts"; verdicts: FileVerdict[] }
 	| { type: "done"; summary: IngestSummary; verdicts: FileVerdict[] }
+	| { type: "exported"; file: LibraryExport }
 	| { type: "error"; message: string };
 
 /** How many bytes of a file we read to decide what it is. */
@@ -69,6 +85,31 @@ async function classify(
 	count: number,
 ): Promise<FileVerdict> {
 	post({ type: "progress", phase: "read", fileIndex: index, fileCount: count });
+	// A Musalytics library file is a zip with a manifest: recognized from its
+	// central directory before any text sniffing.
+	try {
+		const manifest = await probeLibraryFile(blobByteSource(file));
+		if (manifest) {
+			return {
+				name: file.name,
+				size: file.size,
+				role: "library",
+				reason: describeLibrary(manifest),
+				signature: librarySignature(manifest),
+			};
+		}
+	} catch (err) {
+		if (err instanceof LibraryFileError) {
+			return {
+				name: file.name,
+				size: file.size,
+				role: "unknown",
+				reason: `${err.message} - skipped.`,
+				signature: null,
+			};
+		}
+		throw err;
+	}
 	const [head, signature] = await Promise.all([
 		headOf(file),
 		signatureOf(blobByteSource(file), sha1Hex),
@@ -83,6 +124,21 @@ function readWhole(file: File): Promise<string> {
 
 self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 	const req = event.data;
+
+	if (req.type === "exportLibrary") {
+		try {
+			const file = await exportLibrary(req.createdAt);
+			self.postMessage({ type: "exported", file } satisfies IngestResponse, [
+				file.bytes.buffer,
+			]);
+		} catch (err) {
+			post({
+				type: "error",
+				message: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return;
+	}
 
 	if (req.type === "classify") {
 		const files = req.files;
@@ -114,8 +170,11 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 	};
 	const verdicts: FileVerdict[] = [];
 	const likes: LikedTrack[] = [];
-	let allRecords: Awaited<ReturnType<typeof normalizeBatch>> = [];
+	const origins: ArtistOrigin[] = [];
+	let allRecords: StreamRecord[] = [];
 	let totalEntries = 0;
+	// What library files bring on top of the rows: their own provenance.
+	const library = { files: 0, dropped: 0, duplicates: 0 };
 
 	try {
 		for (const [fileIndex, file] of files.entries()) {
@@ -123,6 +182,56 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 
 			if (verdict.role === "unknown") {
 				verdicts.push(verdict);
+				continue;
+			}
+
+			if (verdict.role === "library") {
+				post({
+					type: "progress",
+					phase: "normalize",
+					fileIndex,
+					fileCount: files.length,
+				});
+				let rows: StreamRecord[];
+				try {
+					const contents = decodeLibraryFile(
+						new Uint8Array(await file.arrayBuffer()),
+					);
+					rows = decodePack(contents.pack);
+					likes.push(...contents.likes);
+					origins.push(...contents.origins);
+					const provenance = libraryProvenance(contents.manifest);
+					library.files += provenance.fileCount;
+					library.dropped += provenance.droppedCount;
+					library.duplicates += provenance.duplicateCount;
+					for (const p of provenance.prefixesSeen) {
+						if (!stats.prefixesSeen.includes(p)) stats.prefixesSeen.push(p);
+					}
+				} catch (err) {
+					verdicts.push({
+						...verdict,
+						role: "unknown",
+						reason: `${err instanceof Error ? err.message : String(err)} - skipped.`,
+					});
+					continue;
+				}
+				// Library rows are already normalized and carry their ids: dedupe
+				// against the batch like any other file (first row wins).
+				totalEntries += rows.length;
+				const kept = rows.filter((r) => {
+					if (existingIds.has(r.id)) return false;
+					existingIds.add(r.id);
+					return true;
+				});
+				allRecords = allRecords.concat(kept);
+				verdicts.push(verdict);
+				post({
+					type: "progress",
+					phase: "normalize",
+					fileIndex,
+					fileCount: files.length,
+					rows: kept.length,
+				});
 				continue;
 			}
 
@@ -200,13 +309,21 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 		}
 
 		const ingestStats: IngestStats = {
-			duplicateCount: totalEntries - allRecords.length - stats.droppedCount,
-			droppedCount: stats.droppedCount,
+			duplicateCount:
+				totalEntries -
+				allRecords.length -
+				stats.droppedCount +
+				library.duplicates,
+			droppedCount: stats.droppedCount + library.dropped,
 			prefixesSeen: stats.prefixesSeen,
 		};
 		// Provenance counts what we actually read, not what was dropped on the
 		// zone: "3 files imported" must not include the search history we skipped.
-		const usedCount = verdicts.filter((v) => v.role !== "unknown").length;
+		// A library file counts the files its library was built from.
+		const usedCount =
+			verdicts.filter(
+				(v) => v.role === "watch-history" || v.role === "playlist",
+			).length + library.files;
 
 		// No file is in flight any more - the whole batch is written as one
 		// transaction - so the index is null rather than one past the last file,
@@ -221,6 +338,7 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 		const summary = await commitDataset(allRecords, usedCount, ingestStats, {
 			...options,
 			likes,
+			origins,
 		});
 		post({ type: "done", summary, verdicts });
 	} catch (err) {
