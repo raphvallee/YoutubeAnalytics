@@ -41,3 +41,6 @@ packages/core/src/.golden-baseline/
 apps/mobile/ios/
 apps/mobile/android/
 apps/mobile/expo-env.d.ts
+
+# EAS Submit credentials (apps/mobile/eas.json submit.production)
+apps/mobile/secrets/
