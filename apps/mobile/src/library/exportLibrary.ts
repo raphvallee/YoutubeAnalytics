@@ -17,6 +17,7 @@ import {
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
+import { perfLog } from "@/engine/perf";
 import { callEngine } from "@/engine/runtime";
 import { useDatasetStore } from "@/state/dataset";
 import { openLibraryDatabase } from "@/storage/database";
@@ -60,11 +61,11 @@ export async function writeLibraryFile(
 	const file = new File(Paths.cache, libraryFileName(createdAt));
 	file.create({ overwrite: true });
 	file.write(new Uint8Array(answer.bytes));
-	return {
-		file,
-		bytes: answer.bytes.byteLength,
-		ms: performance.now() - t0,
-	};
+	const ms = performance.now() - t0;
+	perfLog(
+		`library export ${answer.bytes.byteLength} bytes: encode ${Math.round(answer.ms)}ms, total ${Math.round(ms)}ms`,
+	);
+	return { file, bytes: answer.bytes.byteLength, ms };
 }
 
 /** Export and open the share sheet. */

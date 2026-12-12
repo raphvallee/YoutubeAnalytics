@@ -16,6 +16,7 @@ import type {
 	LikedTrack,
 } from "@musalytics/core/model/types";
 import { create } from "zustand";
+import { perfLog } from "@/engine/perf";
 import type { EncodedPack } from "@/engine/worker/engineCore";
 import type { ImportMode, ImportSummary } from "@/engine/worker/importRun";
 import { runImport } from "./runImport";
@@ -202,19 +203,29 @@ export function createImportStore(env: ImportEnv) {
 					fileCount: items.length,
 				},
 			});
+			const t0 = performance.now();
+			let parsedAt = t0;
 			try {
 				const finish = await runImport(env.deps, items, {
 					mode,
 					before: env.currentMeta(),
 					now: env.now(),
-					onProgress: (progress) => set({ progress }),
+					onProgress: (progress) => {
+						if (progress.phase === "persist") parsedAt = performance.now();
+						set({ progress });
+					},
 				});
 				if (!finish.ok) throw new Error(finish.message);
+				const finishedAt = performance.now();
 				const originsWritten = await env.commit(
 					finish.pack,
 					finish.meta,
 					finish.likes,
 					finish.origins,
+				);
+				const ms = (n: number) => `${Math.round(n)}ms`;
+				perfLog(
+					`import ${items.length} file(s), ${finish.meta.rowCount} rows: read+parse ${ms(parsedAt - t0)}, merge+encode ${ms(finishedAt - parsedAt)}, commit ${ms(performance.now() - finishedAt)}, total ${ms(performance.now() - t0)}`,
 				);
 				set({
 					result: {

@@ -28,6 +28,7 @@ import type {
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AnalyticsClient } from "@/engine/analyticsClient";
 import { analytics } from "@/engine/client";
+import { tracePaint } from "@/engine/perf";
 
 export interface AnalyticsQuery<K extends AnalyticsRequest["name"]> {
 	/** The last answer for this input, or null before the first one lands. */
@@ -62,6 +63,8 @@ export function useAnalytics<K extends AnalyticsRequest["name"]>(
 	}>({ generation, key: null, data: null, error: null });
 	/** Monotonic request token: only the newest answer may land. */
 	const newest = useRef(0);
+	/** Mount time, for the dev / perf trace (tab and sheet opening). */
+	const mountedAt = useRef(performance.now());
 
 	useEffect(() => {
 		if (request === null) return;
@@ -76,10 +79,12 @@ export function useAnalytics<K extends AnalyticsRequest["name"]>(
 		const key = JSON.stringify(request);
 		const token = ++newest.current;
 		let active = true;
+		const requestedAt = performance.now();
 		void runAnalytics(request).then(
 			(data) => {
 				if (!active || token !== newest.current) return;
 				setState({ generation, key, data, error: null });
+				tracePaint(request.name, mountedAt.current, requestedAt);
 			},
 			(err: unknown) => {
 				if (!active || token !== newest.current) return;

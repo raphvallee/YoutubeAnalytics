@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { startLongTaskLog } from "@/engine/perf";
 import { setQuickActions } from "@/navigation/quickActions";
 import { LockScreen } from "@/privacy/LockScreen";
 import { startPrivacyWatch, usePrivacyStore } from "@/privacy/store";
@@ -43,6 +44,8 @@ export default function RootLayout() {
 	useEffect(() => {
 		setQuickActions();
 		const stops = [
+			// Dev and perf builds only: logs JS-thread stalls over 50ms.
+			startLongTaskLog(),
 			startUpdateChecks(),
 			startPrivacyWatch(),
 			startBackupWatch(),
