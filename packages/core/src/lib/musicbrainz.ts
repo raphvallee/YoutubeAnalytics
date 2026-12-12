@@ -1,6 +1,5 @@
 /**
  * Shared MusicBrainz helpers used by artist-origin lookup (Phase 7).
- * Release-Topic enrichment functions live in src/state/enrichment.ts.
  */
 
 import { abortError } from "../ports";

@@ -9,7 +9,6 @@
 import * as baseHeat from "../src/.golden-baseline/heatmap";
 import * as baseLikes from "../src/.golden-baseline/likes";
 import * as base from "../src/.golden-baseline/queries";
-import * as baseReleases from "../src/.golden-baseline/releases";
 import * as baseYt from "../src/.golden-baseline/youtube";
 import * as curHeat from "../src/analytics/heatmap";
 import * as curLikes from "../src/analytics/likes";
@@ -261,16 +260,6 @@ const music = () => {
 		() => base.scopedSeries(records, range, "year", {}, { kind: "music" }),
 		() => cur.scopedSeries(records, range, "year", {}, { kind: "music" }),
 	);
-	// MusicView no longer calls topReleases at all (with a hardcoded [] it could
-	// only ever return []), so there is nothing to A/B - time it once to size the
-	// scan that was removed.
-	const tr0 = performance.now();
-	baseReleases.topReleases(records, [], range);
-	rows.push({
-		name: "topReleases (call removed)",
-		base: performance.now() - tr0,
-		cur: 0,
-	});
 };
 
 // ---- VideoView mount memo set ----

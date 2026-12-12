@@ -26,9 +26,9 @@ const MODULES = [
 	"buckets",
 	"youtube",
 	"heatmap",
-	"releases",
 	"compare",
 	"channelAttribution",
+	"topByPlays",
 ];
 
 /** Where the analytics modules lived over time, newest first. */

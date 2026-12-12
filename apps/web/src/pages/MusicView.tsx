@@ -1,7 +1,6 @@
 import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
 import { estSeconds } from "@musalytics/core/analytics/queries";
-import type { ReleaseAgg } from "@musalytics/core/analytics/releases";
 import { formatDuration } from "@musalytics/core/lib/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -13,7 +12,6 @@ import { ArtistAffinityChart } from "@/components/charts/ArtistAffinityChart";
 import { StackedErasChart } from "@/components/charts/StackedErasChart";
 import { TrendLineChart } from "@/components/charts/TrendLineChart";
 import { LoadingDataset } from "@/components/LoadingDataset";
-import { ReleaseLeaderboard } from "@/components/ReleaseLeaderboard";
 import { SkeletonText } from "@/components/SkeletonText";
 import { RangeLabel, TimeFilterToolbar } from "@/components/TimeFilterToolbar";
 import { TopTracksTable } from "@/components/TopTracksTable";
@@ -22,9 +20,6 @@ import { resolveRange, useFilterStore } from "@/state/filters";
 import { useLikesStore } from "@/state/likes";
 import { useSnapshotsStore } from "@/state/snapshots";
 import { useAnalytics } from "@/state/useAnalytics";
-
-/** See the `releases` memo: there is no release data source to aggregate. */
-const NO_RELEASES: ReleaseAgg[] = [];
 
 export default function MusicView() {
 	const status = useDatasetStore((s) => s.status);
@@ -151,12 +146,6 @@ export default function MusicView() {
 			? likesMatch.data.byArtist
 			: undefined;
 
-	// No release-enrichment data source is wired up (there is no `mbReleases`
-	// table and no writer), so `topReleases` could only ever return []. Computing
-	// it meant a full 120k scan to guarantee an empty list; the card renders its
-	// empty state either way.
-	const releases = NO_RELEASES;
-
 	return (
 		<div className="space-y-6" aria-busy={loading || dashboard.refreshing}>
 			{loading && (
@@ -267,14 +256,6 @@ export default function MusicView() {
 						seriesNames={data.eras.seriesNames}
 					/>
 				)}
-			</ChartCard>
-
-			<ChartCard
-				title="Releases"
-				subtitle="'Release - Topic' uploads, ranked by plays"
-				loading={loading}
-			>
-				<ReleaseLeaderboard releases={releases} />
 			</ChartCard>
 
 			<ChartCard

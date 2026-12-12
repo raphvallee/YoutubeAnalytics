@@ -89,22 +89,6 @@ export interface SnapshotData {
 }
 
 /**
- * One resolved release lookup: a "Release - Topic" channelId joined to a
- * release + artist name. Cached so lookups run once per channelId.
- */
-export interface MbRelease {
-	/** YouTube channelId of the "Release - Topic" channel. */
-	channelId: string;
-	releaseName: string | null;
-	artistName: string | null;
-	/** Release date string as MusicBrainz emitted it, when present. */
-	date: string | null;
-	/** Search text that produced this result (audit/debug). */
-	query: string;
-	resolvedAt: number;
-}
-
-/**
  * How precisely an artist's origin was located (Phase 7):
  * - `city`: birth/foundation place geocoded to a populated place
  * - `subdivision`: the begin area itself is a state/province/region
