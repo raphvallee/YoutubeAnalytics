@@ -30,6 +30,12 @@ export interface OnThisDayEntry {
 	day: number;
 	/** Null when no earlier year has a music play on this date. */
 	pick: OnThisDayPick | null;
+	/**
+	 * The `perDay` most played (year, track) pairs of that date, best first;
+	 * `pick` is the first. Empty when `pick` is null. The medium widget lists
+	 * a few lines, the small one only the first.
+	 */
+	picks: OnThisDayPick[];
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -84,22 +90,40 @@ function indexByMonthDay(
 	return byDay;
 }
 
-/** Most plays wins; ties go to the most recent year, then the title. */
+/**
+ * Most plays wins; ties go to the most recent year, then the title by code
+ * unit order. Not `localeCompare`: it costs 40-55us a call on Hermes for
+ * Android (docs/MOBILE.md §13), and single-play ties are the common case.
+ */
 function better(a: DayTrack, b: DayTrack): boolean {
 	if (a.plays !== b.plays) return a.plays > b.plays;
 	if (a.year !== b.year) return a.year > b.year;
-	return a.title.localeCompare(b.title) < 0;
+	return a.title < b.title;
+}
+
+function toPick(t: DayTrack, shownYear: number): OnThisDayPick {
+	return {
+		year: t.year,
+		yearsAgo: shownYear - t.year,
+		title: t.title,
+		artist: t.artist,
+		artistKey: t.artistKey,
+		trackKey: t.trackKey,
+		plays: t.plays,
+	};
 }
 
 /**
  * Entries for `days` consecutive local days starting at the day of `from`.
  * A day's `pick` is null when no earlier year has a music play on that date.
  * Only years before the shown day's year count: "on this day" looks back.
+ * `perDay` (default 3) caps the ranked `picks` of each day.
  */
 export function onThisDay(
 	records: readonly StreamRecord[],
 	from: number,
 	days: number,
+	perDay = 3,
 ): OnThisDayEntry[] {
 	const index = indexByMonthDay(records);
 	const start = new Date(from);
@@ -112,26 +136,25 @@ export function onThisDay(
 		);
 		const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 		const shownYear = d.getFullYear();
-		let best: DayTrack | null = null;
+		// Keep the best `perDay` by insertion: a date has at most a few
+		// hundred candidates, so no full sort (and few localeCompare calls).
+		const best: DayTrack[] = [];
 		for (const t of index.get(md)?.values() ?? []) {
 			if (t.year >= shownYear) continue;
-			if (!best || better(t, best)) best = t;
+			let at = best.length;
+			while (at > 0 && better(t, best[at - 1] as DayTrack)) at--;
+			if (at < perDay) {
+				best.splice(at, 0, t);
+				if (best.length > perDay) best.pop();
+			}
 		}
+		const picks = best.map((t) => toPick(t, shownYear));
 		out.push({
 			date: localDateKey(d),
 			month: d.getMonth() + 1,
 			day: d.getDate(),
-			pick: best
-				? {
-						year: best.year,
-						yearsAgo: shownYear - best.year,
-						title: best.title,
-						artist: best.artist,
-						artistKey: best.artistKey,
-						trackKey: best.trackKey,
-						plays: best.plays,
-					}
-				: null,
+			pick: picks[0] ?? null,
+			picks,
 		});
 	}
 	return out;

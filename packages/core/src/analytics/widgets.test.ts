@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { StreamRecord } from "../model/types";
 import { topArtists } from "./queries";
 import {
+	buildWidgetPayloads,
 	buildWidgetSnapshot,
 	dataUntil,
+	groupThousands,
 	lastFullMonthsCalendar,
 	topArtistsWidget,
 } from "./widgets";
@@ -119,5 +121,80 @@ describe("widgets", () => {
 		expect(snap.topArtistsByYear.map((y) => y.year)).toEqual([2026, 2025]);
 		expect(snap.calendar.months).toHaveLength(3);
 		expect(snap.dataUntil?.label).toBe("Sep 5, 2026");
+	});
+});
+
+describe("widget payloads", () => {
+	it("groups thousands without Intl", () => {
+		expect(groupThousands(0)).toBe("0");
+		expect(groupThousands(999)).toBe("999");
+		expect(groupThousands(1284)).toBe("1,284");
+		expect(groupThousands(1234567)).toBe("1,234,567");
+		expect(groupThousands(-4200)).toBe("-4,200");
+	});
+
+	it("words every widget's props from the dataset", () => {
+		const p = buildWidgetPayloads(records, {
+			now: new Date(2027, 2, 10).getTime(),
+			year: null,
+		});
+		expect(p.onThisDay.empty).toBe(false);
+		expect(p.onThisDay.dataUntil).toBe("Sep 5, 2026");
+		expect(p.onThisDay.days).toHaveLength(14);
+		expect(p.onThisDay.days[0]).toEqual({
+			date: "2027-03-10",
+			label: "Mar 10",
+			lines: [
+				{
+					year: 2025,
+					text: "Alpha - Alpha song",
+					plays: "5 plays",
+					artist: "Alpha",
+					artistKey: "alpha",
+				},
+			],
+		});
+		expect(p.onThisDay.days[1]?.lines).toEqual([]);
+		expect(p.topArtists.title).toBe("Top artists, all time");
+		expect(p.topArtists.rows.map((r) => [r.name, r.plays, r.share])).toEqual([
+			["Alpha", "7", 1],
+			["Beta", "4", 4 / 7],
+			["Gamma", "3", 3 / 7],
+			["Delta", "1", 1 / 7],
+		]);
+		expect(p.calendar.title).toBe("Listening, Jun - Aug 2026");
+		expect(p.calendar.months.map((m) => m.levels.length)).toEqual([30, 31, 31]);
+		// Jun 1 2026 is a Monday, Aug 1 a Saturday (Mon-first offsets).
+		expect(p.calendar.months.map((m) => m.offset)).toEqual([0, 2, 5]);
+		expect(p.calendar.months[2]?.levels[30]).toBeGreaterThan(0);
+	});
+
+	it("follows the chosen year and covers a year with no plays", () => {
+		const y2025 = buildWidgetPayloads(records, { now: 0, year: 2025 });
+		expect(y2025.topArtists.title).toBe("Top artists, 2025");
+		expect(y2025.topArtists.rows).toEqual([
+			{ name: "Alpha", plays: "5", share: 1 },
+		]);
+		expect(
+			buildWidgetPayloads(records, { now: 0, year: 2019 }).topArtists.rows,
+		).toEqual([]);
+	});
+
+	it("labels singular plays and spans years in the calendar title", () => {
+		const p = buildWidgetPayloads(
+			[play(2025, 12, 20, "Solo"), play(2026, 1, 31, "Solo")],
+			{ now: new Date(2026, 11, 20).getTime(), year: null, calendarMonths: 2 },
+		);
+		expect(p.onThisDay.days[0]?.lines[0]?.plays).toBe("1 play");
+		expect(p.calendar.title).toBe("Listening, Dec 2025 - Jan 2026");
+	});
+
+	it("marks an empty library", () => {
+		const p = buildWidgetPayloads([], { now: 0, year: null });
+		expect(p.onThisDay.empty).toBe(true);
+		expect(p.onThisDay.dataUntil).toBe("");
+		expect(p.topArtists.rows).toEqual([]);
+		expect(p.calendar.months).toEqual([]);
+		expect(p.calendar.title).toBe("Listening");
 	});
 });

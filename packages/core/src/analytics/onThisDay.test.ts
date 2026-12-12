@@ -54,19 +54,32 @@ describe("onThisDay", () => {
 			new Date(2026, 11, 9, 8).getTime(),
 			4,
 		);
+		const texasSun = {
+			year: 2024,
+			yearsAgo: 2,
+			title: "Texas Sun",
+			artist: "Khruangbin",
+			artistKey: "khruangbin",
+			trackKey: "texas sun",
+			plays: 6,
+		};
 		expect(dec9).toEqual({
 			date: "2026-12-09",
 			month: 12,
 			day: 9,
-			pick: {
-				year: 2024,
-				yearsAgo: 2,
-				title: "Texas Sun",
-				artist: "Khruangbin",
-				artistKey: "khruangbin",
-				trackKey: "texas sun",
-				plays: 6,
-			},
+			pick: texasSun,
+			picks: [
+				texasSun,
+				{
+					year: 2023,
+					yearsAgo: 3,
+					title: "Maria También",
+					artist: "Khruangbin",
+					artistKey: "khruangbin",
+					trackKey: "maria tambien",
+					plays: 2,
+				},
+			],
 		});
 		expect(dec10?.pick?.title).toBe("Lonely Track");
 		expect(dec10?.pick?.plays).toBe(1);
@@ -76,7 +89,27 @@ describe("onThisDay", () => {
 			month: 12,
 			day: 12,
 			pick: null,
+			picks: [],
 		});
+	});
+
+	it("ranks up to perDay picks, best first", () => {
+		const many = [
+			...Array.from({ length: 3 }, () => play(2020, 5, 1, "Three")),
+			...Array.from({ length: 1 }, () => play(2021, 5, 1, "One new")),
+			...Array.from({ length: 1 }, () => play(2019, 5, 1, "One old")),
+			...Array.from({ length: 2 }, () => play(2018, 5, 1, "Two")),
+			play(2021, 5, 1, "A first"),
+		];
+		const [may1] = onThisDay(many, new Date(2026, 4, 1).getTime(), 1, 3);
+		expect(may1?.picks.map((p) => `${p.year} ${p.title}`)).toEqual([
+			"2020 Three",
+			"2018 Two",
+			"2021 A first",
+		]);
+		const [one] = onThisDay(many, new Date(2026, 4, 1).getTime(), 1, 1);
+		expect(one?.picks).toHaveLength(1);
+		expect(one?.pick?.title).toBe("Three");
 	});
 
 	it("returns N consecutive days across month and year ends", () => {
