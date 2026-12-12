@@ -3,6 +3,7 @@
  * Pure and testable: no DOM, no Dexie, no worker globals.
  */
 
+import { urlHostname, urlQueryParam } from "../lib/url";
 import type {
 	ArtistConfidence,
 	StreamKind,
@@ -37,23 +38,14 @@ export function classifyKind(header: string, titleUrl?: string): StreamKind {
 	// Real Takeout exports use a non-breaking space (U+00A0) inside
 	// "YouTube Music" - JS \s matches it, so collapse whitespace first.
 	if (header.replace(/\s+/g, " ") === "YouTube Music") return "music";
-	if (titleUrl) {
-		try {
-			if (new URL(titleUrl).hostname === "music.youtube.com") return "music";
-		} catch {
-			// unparseable URL - fall through
-		}
-	}
+	// Not `new URL`: the mobile worker runtime has no URL global (lib/url.ts).
+	if (titleUrl && urlHostname(titleUrl) === "music.youtube.com") return "music";
 	return "youtube";
 }
 
 export function extractVideoId(titleUrl?: string): string | null {
 	if (!titleUrl) return null;
-	try {
-		return new URL(titleUrl).searchParams.get("v");
-	} catch {
-		return null;
-	}
+	return urlQueryParam(titleUrl, "v");
 }
 
 export function extractChannelId(
