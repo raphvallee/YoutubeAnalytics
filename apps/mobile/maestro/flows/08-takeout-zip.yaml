@@ -1,0 +1,22 @@
+# Mobile only: a whole Takeout .zip imports in one step (history + likes).
+appId: io.github.raphvallee.musalytics
+name: A Takeout zip imports in one step
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout.zip
+- assertVisible: "1 history file, 1 playlist"
+- assertVisible: "in e2e-takeout.zip"
+- runFlow: ../subflows/import.yaml
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 9"
+- assertVisible: "YouTube Music, 5"
+- assertVisible: "YouTube, 4"
+- scrollUntilVisible:
+    element: "2 liked tracks stored."
+    direction: DOWN

@@ -1,0 +1,14 @@
+# Open the picker and stage one file. Env: FILE, FOLDER (optional), BUTTON
+# ("Choose files" for a new batch, "Add files" to append to the batch).
+appId: io.github.raphvallee.musalytics
+---
+# A flow may have scrolled down to the dataset card.
+- scrollUntilVisible:
+    element: ${BUTTON || "Choose files"}
+    direction: UP
+- tapOn: ${BUTTON || "Choose files"}
+- runFlow:
+    file: pick.yaml
+    env:
+      FILE: ${FILE}
+      FOLDER: ${FOLDER || ""}

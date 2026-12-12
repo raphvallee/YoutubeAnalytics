@@ -1,0 +1,32 @@
+{
+	"name": "@musalytics/core",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"exports": {
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json",
+		"test": "vitest run",
+		"golden:setup": "bun scripts/golden-setup.ts",
+		"golden": "bun scripts/golden-check.ts",
+		"bench:ab": "bun scripts/bench-ab.ts"
+	},
+	"dependencies": {
+		"@noble/hashes": "^2.5.0",
+		"d3-geo": "^3.1.1",
+		"date-fns": "^4.4.0",
+		"fflate": "^0.8.4",
+		"topojson-client": "^3.1.0",
+		"world-atlas": "^2.0.2"
+	},
+	"devDependencies": {
+		"@types/d3-geo": "^3.1.1",
+		"@types/geojson": "^7946.0.16",
+		"@types/topojson-client": "^3.1.5",
+		"@types/topojson-specification": "^1.0.5",
+		"typescript": "~6.0.2",
+		"vitest": "^5.0.0"
+	}
+}

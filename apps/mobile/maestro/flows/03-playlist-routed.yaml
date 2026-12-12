@@ -1,0 +1,21 @@
+# Playwright: "a playlist export in the same drop is routed to likes".
+appId: io.github.raphvallee.musalytics
+name: A playlist CSV in the batch is routed to likes
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-liked-music-fixture.csv
+      BUTTON: "Add files"
+- assertVisible: "1 history file, 1 playlist"
+- assertVisible: "CSV playlist - routed to likes."
+- runFlow: ../subflows/import.yaml
+- assertVisible: "Liked tracks added"
+- scrollUntilVisible:
+    element: "2 liked tracks stored."
+    direction: DOWN

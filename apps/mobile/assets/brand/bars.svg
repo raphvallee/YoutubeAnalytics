@@ -1,0 +1,7 @@
+<!-- The bars alone on a transparent 60x60 grid, centered. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 60 60">
+	<title>Musalytics</title>
+	<rect x="13" y="31" width="9" height="16" rx="3.5" fill="#d95926"/>
+	<rect x="25.5" y="22" width="9" height="25" rx="3.5" fill="#e5e5e5"/>
+	<rect x="38" y="12" width="9" height="35" rx="3.5" fill="#3987e5"/>
+</svg>

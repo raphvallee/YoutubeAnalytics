@@ -1,0 +1,34 @@
+# Playwright: "same-named exports are numbered by their position in the batch".
+appId: io.github.raphvallee.musalytics
+name: Same-named exports get batch-position labels
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FOLDER: e2e-a
+      FILE: watch-history.json
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FOLDER: e2e-b
+      FILE: watch-history.json
+      BUTTON: "Add files"
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FOLDER: e2e-c
+      FILE: watch-history.json
+      BUTTON: "Add files"
+- assertVisible:
+    id: "staged-watch-history.json"
+- assertVisible:
+    id: "staged-watch-history-2.json"
+- assertVisible:
+    id: "staged-watch-history-3.json"
+- assertVisible: "on disk as watch-history.json"
+- tapOn: "Remove watch-history.json from this batch"
+- assertVisible:
+    id: "staged-watch-history-2.json"
+- assertNotVisible:
+    id: "staged-watch-history-3.json"

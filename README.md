@@ -1,8 +1,8 @@
-# YouTube / YouTube Music Analytics
+# Musalytics
 
 Local-first analytics dashboard for your Google Takeout YouTube & YouTube Music watch history. Everything runs in your browser - no data leaves your machine (with one opt-in exception documented below).
 
-> **Live demo:** <https://raphvallee.github.io/YoutubeAnalytics/>
+> **Live demo:** <https://raphvallee.github.io/YoutubeAnalytics/> (moves to `/Musalytics/` when the repository is renamed)
 
 ---
 
@@ -78,7 +78,7 @@ CI gates every PR with lint, types, unit tests, and e2e (`.github/workflows/ci.y
 - **Ingestion:** Web Worker classifies each file by content, parses + normalizes it, dedupes by `sha1(time + videoId)`, and commits the whole run to Dexie in one transaction (replace or additive upsert)
 - **Analytics:** pure O(n) functions run in a dedicated Web Worker so the UI thread never blocks; the client caches results keyed by request + dataset generation - no query engine, no WASM
 - **UI:** shadcn/ui (Base UI) + Tailwind CSS v4, dark-first; charts via Recharts; the world map renders with d3-geo over world-atlas TopoJSON; state via Zustand
-- **Hosting:** GitHub Pages (static build, `base: '/YoutubeAnalytics/'`)
+- **Hosting:** GitHub Pages (static build from `apps/web`, base path `/YoutubeAnalytics/` set once in `apps/web/site.ts`)
 
 See [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) for the full design doc with locked decisions, data schema, and phased roadmap.
 
@@ -112,18 +112,21 @@ Every response is cached in IndexedDB with a 6-month refresh window, so ordinary
 ## Project structure
 
 ```
-src/
-  analytics/   pure aggregation functions (queries, dashboard, heatmap, eras, likes) + the worker that runs them off the UI thread
-  components/  shadcn wrappers, ChartCard, TimeFilterToolbar, leaderboards, SnapshotManager, LikesUpload
-  db/          Dexie schema + dataset, likes, and snapshot CRUD
-  ingestion/   worker + detect + normalize + titleParse + prefixes + likesParse
-  lib/         format, palette, storage, iso, geo, geocode, mbArtist, musicbrainz, heat, mapZoom
-  pages/       ImportView, MusicView, VideoView, MapWorldView (react-router routes)
-  state/       zustand stores (dataset, filters, likes, snapshots, origins) + useAnalytics hook
-  types/       shared type definitions
-  test/fixtures/ sliced real-file fixtures
-scripts/       golden-output differ + A/B perf harness for optimization work
-tests/e2e/     Playwright smoke tests
+apps/web/        the website (@musalytics/web), a Vite + React SPA
+  src/
+    analytics/   the worker that runs core analytics off the UI thread + its client
+    components/  shadcn wrappers, ChartCard, TimeFilterToolbar, leaderboards, SnapshotManager, LikesUpload
+    db/          Dexie schema + dataset, likes, and snapshot CRUD
+    ingestion/   ingestion worker + client
+    lib/         storage probe, web port adapters (SHA-1, file bytes, prefs, ids)
+    pages/       ImportView, MusicView, VideoView, MapWorldView (react-router routes)
+    state/       zustand stores (dataset, filters, likes, snapshots, origins) + useAnalytics hook
+  tests/e2e/     Playwright smoke tests
+packages/core/   platform-free logic shared with the mobile app (@musalytics/core)
+  src/           analytics, ingestion (detect, normalize, titleParse, likesParse), lib, model types, ports
+  scripts/       golden-output differ, A/B perf harness, real-data verify scripts
+packages/tokens/ design tokens (colors, radius, palette) for web and mobile
+docs/            BLUEPRINT.md (web design doc), MOBILE.md (mobile plan), mockups
 ```
 
 ---

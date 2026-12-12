@@ -1,0 +1,142 @@
+// Gradle init script for release builds on Windows (docs/MOBILE.md §13,
+// "Release build on Windows"). Not needed on Linux or macOS, and not used by CI.
+//
+// react-native-gesture-handler's RelWithDebInfo CMake step runs
+// `build/intermediates/cxx/RelWithDebInfo/<hash>/logs/x86_64/prefab_command.bat`
+// through CreateProcess, which refuses paths of 260 characters or more; inside
+// the Bun isolated-install tree that path is 260+. `subst` and junctions alone
+// do not help, because Gradle and Node resolve the real path.
+//
+// For the length of one build, this script:
+// 1. moves the listed libraries' build directory and CMake staging directory
+//    to a short folder on the SAME drive as the repo (the React Native Gradle
+//    plugin computes relative paths between the project and its build folder,
+//    which fails across drives),
+// 2. makes the library's own `android/build` a junction to that folder,
+//    because its CMakeLists.txt reads `./build/generated/source/codegen/jni`
+//    relative to the sources,
+// 3. removes the junction again when the build ends, failed or not, so
+//    node_modules is left as `bun install` made it. Only the link is removed;
+//    the short folder keeps the build output for the next incremental build.
+// Nothing has to be created by hand.
+//
+// Usage, from apps/mobile/android (Git Bash):
+//   ./gradlew -I ../scripts/windows-short-build.gradle \
+//     assembleRelease -PreactNativeArchitectures=x86_64
+// The short folder defaults to `<repo drive>:/musalytics-build`; set
+// MUSALYTICS_SHORT_BUILD to use another folder (on the same drive). It only
+// holds build output and can be deleted at any time.
+
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.attribute.BasicFileAttributes
+import javax.inject.Inject
+import org.gradle.api.flow.FlowAction
+import org.gradle.api.flow.FlowParameters
+import org.gradle.api.flow.FlowProviders
+import org.gradle.api.flow.FlowScope
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Input
+
+def longPathProjects = ["react-native-gesture-handler"]
+
+class ShortBuildLinks {
+	// A junction reads as "other" (neither a directory nor a symbolic link)
+	// when its attributes are read without following it.
+	static boolean isJunction(File f) {
+		Path path = f.toPath()
+		if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return false
+		def attrs = Files.readAttributes(path, BasicFileAttributes, LinkOption.NOFOLLOW_LINKS)
+		return attrs.isOther() || attrs.isSymbolicLink()
+	}
+
+	// `rmdir` without /s deletes the link itself, never the target's content.
+	static void remove(File link) {
+		def proc = ["cmd", "/c", "rmdir", link.absolutePath].execute()
+		proc.waitFor()
+		if (proc.exitValue() != 0) {
+			throw new GradleException("could not remove junction ${link}: " + proc.errorStream.text)
+		}
+	}
+}
+
+abstract class RemoveShortBuildLinks implements FlowAction<Parameters> {
+	interface Parameters extends FlowParameters {
+		@Input
+		ListProperty<String> getLinks()
+	}
+
+	@Override
+	void execute(Parameters parameters) {
+		parameters.links.get().each { path ->
+			def link = new File(path)
+			if (ShortBuildLinks.isJunction(link)) {
+				ShortBuildLinks.remove(link)
+				println("short build dir: removed junction ${link}")
+			}
+		}
+	}
+}
+
+abstract class ShortBuildCleanupPlugin implements Plugin<Settings> {
+	static final List<String> links = Collections.synchronizedList([])
+
+	@Inject
+	abstract FlowScope getFlowScope()
+
+	@Inject
+	abstract FlowProviders getFlowProviders()
+
+	@Override
+	void apply(Settings settings) {
+		def linksProvider = settings.providers.provider { new ArrayList<String>(links) }
+		flowScope.always(RemoveShortBuildLinks) {
+			// Wiring in the build result makes the action run at the end.
+			it.parameters.links.set(
+				flowProviders.buildWorkResult.zip(linksProvider) { _, l -> l }
+			)
+		}
+	}
+}
+
+def shortRootFrom = { File repoDir ->
+	def fromEnv = System.getenv("MUSALYTICS_SHORT_BUILD")
+	fromEnv ? new File(fromEnv) : new File(repoDir.toPath().getRoot().toFile(), "musalytics-build")
+}
+
+beforeSettings { settings ->
+	if (settings.gradle.parent == null) {
+		settings.pluginManager.apply(ShortBuildCleanupPlugin)
+	}
+}
+
+allprojects { p ->
+	if (!longPathProjects.contains(p.name)) return
+	def shortRoot = shortRootFrom(p.rootDir)
+	def target = new File(shortRoot, p.name)
+	def link = new File(p.projectDir, "build")
+	target.mkdirs()
+	def pointsAtTarget = ShortBuildLinks.isJunction(link) &&
+		link.toPath().toRealPath() == target.toPath().toRealPath()
+	if (!pointsAtTarget) {
+		if (ShortBuildLinks.isJunction(link)) {
+			ShortBuildLinks.remove(link)
+		} else if (link.exists()) {
+			// A plain build folder from a build without this script.
+			p.delete(link)
+		}
+		def proc = ["cmd", "/c", "mklink", "/J", link.absolutePath, target.absolutePath].execute()
+		proc.waitFor()
+		if (proc.exitValue() != 0) {
+			throw new GradleException("mklink failed: " + proc.errorStream.text)
+		}
+		println("short build dir: ${link} -> ${target}")
+	}
+	ShortBuildCleanupPlugin.links.add(link.absolutePath)
+	p.layout.buildDirectory.set(target)
+	p.plugins.withId("com.android.library") {
+		p.android.externalNativeBuild.cmake.buildStagingDirectory =
+			new File(shortRoot, p.name + "-cxx")
+	}
+}

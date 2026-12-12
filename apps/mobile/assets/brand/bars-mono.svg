@@ -1,0 +1,7 @@
+<!-- Monochrome bars for Android themed icons and the iOS tinted icon. Shades of white keep the three bars distinct after the OS tints them. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 60 60">
+	<title>Musalytics</title>
+	<rect x="13" y="31" width="9" height="16" rx="3.5" fill="#ffffff" fill-opacity="0.55"/>
+	<rect x="25.5" y="22" width="9" height="25" rx="3.5" fill="#ffffff" fill-opacity="0.78"/>
+	<rect x="38" y="12" width="9" height="35" rx="3.5" fill="#ffffff"/>
+</svg>

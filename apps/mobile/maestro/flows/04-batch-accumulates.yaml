@@ -1,0 +1,27 @@
+# Playwright: "separate drops accumulate into one batch" and "a staged file
+# can be pulled back out of the batch".
+appId: io.github.raphvallee.musalytics
+name: Separate picks accumulate; a row can be removed and re-added
+---
+- runFlow: ../subflows/launch.yaml
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-search-history-fixture.json
+      BUTTON: "Add files"
+- assertVisible: "1 history file, 1 skipped"
+- assertVisible: "Looks like search-history.json (query rows), not watch history."
+- tapOn: "Remove e2e-takeout-fixture.json from this batch"
+- assertNotVisible: "1 history file, 1 skipped"
+- assertVisible: "0 history files, 1 skipped"
+- assertVisible: "None of these files look like a Takeout export or a Musalytics library. Import is disabled so your current data stays untouched."
+- runFlow:
+    file: ../subflows/stage.yaml
+    env:
+      FILE: e2e-takeout-fixture.json
+      BUTTON: "Add files"
+- assertVisible: "1 history file, 1 skipped"
