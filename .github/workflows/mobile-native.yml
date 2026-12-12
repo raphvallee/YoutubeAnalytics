@@ -1,8 +1,9 @@
 name: Mobile native
 
-# Android release build + Maestro flows on an emulator, and the iOS Simulator
-# build. 15 to 25 minutes each, so they stay off the per-commit path: ci.yml
-# already typechecks and tests the JS layer of every mobile PR.
+# Android release build + Maestro flows on emulators, and the iOS Simulator
+# build. Cold, they take 15 to 25 minutes each, so they stay off the
+# per-commit path: ci.yml already typechecks and tests the JS layer of every
+# mobile PR.
 #
 # They run when:
 #   - a PR changes what `expo prebuild` generates the native projects from
@@ -12,6 +13,19 @@ name: Mobile native
 #   - a mobile change lands on main: the post-merge safety net for JS changes
 #     that only the Maestro flows would catch;
 #   - on demand: `gh workflow run mobile-native.yml --ref <branch>`.
+#
+# Most runs reuse work instead of redoing it (the `plan` job decides):
+#   - inputs already verified: when a run passed on the exact same mobile
+#     inputs (a re-run, a push that only touches the web app, the post-merge
+#     run of a PR that passed here), every other job is skipped;
+#   - native fingerprint (`apps/mobile/scripts/fingerprint.ts`) already built:
+#     the iOS Simulator build is skipped, and Android rebuilds only the JS of a
+#     cached release APK (`apps/mobile/scripts/ci-repack-apk.sh`);
+#   - otherwise the native builds run with ccache and the Gradle build cache.
+# On main, a verified run still builds a fingerprint main has no APK or iOS
+# build of yet: caches saved by a PR are only visible to that PR, so main is
+# where later PRs find them.
+# A manual dispatch skips neither the verified inputs nor the iOS build.
 on:
   pull_request:
     paths:
@@ -22,6 +36,8 @@ on:
       - "apps/mobile/modules/**"
       - "apps/mobile/assets/**"
       - "apps/mobile/maestro/**"
+      - "apps/mobile/scripts/fingerprint.ts"
+      - "apps/mobile/scripts/ci-repack-apk.sh"
       # Feature flags that switch native config (app.config.ts imports them).
       - "apps/mobile/src/constants/features.ts"
       - "patches/**"
@@ -44,10 +60,121 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Release build for the Maestro job: it embeds the JS bundle, so the flows
+  # What this run still has to prove: hashes the mobile inputs and computes
+  # the native fingerprints, then looks up what earlier runs left in the cache.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The post-merge lookup: the merged PR and its runs.
+      actions: read
+      pull-requests: read
+    outputs:
+      inputs: ${{ steps.inputs.outputs.hash }}
+      verified: ${{ steps.gate.outputs.verified }}
+      android: ${{ steps.fingerprint.outputs.android }}
+      ios: ${{ steps.fingerprint.outputs.ios }}
+      apk-cached: ${{ steps.apk.outputs.cache-matched-key != '' }}
+      ios-built: ${{ steps.ios.outputs.cache-hit == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Everything the app and its flows are made from. Before the install, so
+      # no node_modules in the hash.
+      - name: Hash the mobile inputs
+        id: inputs
+        run: echo "hash=${{ hashFiles('apps/mobile/**', 'packages/**', 'package.json', 'bun.lock', 'patches/**', '.github/workflows/mobile-native.yml') }}" >> "$GITHUB_OUTPUT"
+
+      - name: Look for a passing run on the same inputs
+        id: verified
+        if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-marker
+          key: mobile-native-verified-${{ steps.inputs.outputs.hash }}
+          lookup-only: true
+
+      # Caches a PR run saves are not visible from main, so after a merge ask
+      # the API instead: did this workflow pass on the merged PR's head, and
+      # does that head hold the same mobile inputs as the merge?
+      - name: Look for a passing run on the merged PR
+        id: merged
+        if: github.event_name == 'push' && steps.verified.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.sha // empty')
+          [ -n "$head" ] || { echo "no PR for $GITHUB_SHA"; exit 0; }
+          passed=$(gh run list --workflow mobile-native.yml --commit "$head" --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] || { echo "no passing run on the PR head $head"; exit 0; }
+          git fetch --no-tags --depth=1 origin "$head"
+          if git diff --quiet FETCH_HEAD HEAD -- apps/mobile packages package.json bun.lock patches .github/workflows/mobile-native.yml; then
+            echo "the PR head $head passed on the same mobile inputs"
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The fingerprints are needed unless nothing runs: a verified PR run.
+      - name: Decide
+        id: gate
+        run: |
+          verified=${{ steps.verified.outputs.cache-hit == 'true' || steps.merged.outputs.verified == 'true' }}
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+          if [ "$verified" != true ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "fingerprint=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: oven-sh/setup-bun@v2
+        if: steps.gate.outputs.fingerprint == 'true'
+        with:
+          bun-version: latest
+
+      - name: Cache Bun packages
+        if: steps.gate.outputs.fingerprint == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.gate.outputs.fingerprint == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Native fingerprints
+        id: fingerprint
+        if: steps.gate.outputs.fingerprint == 'true'
+        working-directory: apps/mobile
+        run: bun scripts/fingerprint.ts | tee -a "$GITHUB_OUTPUT"
+
+      - name: Look for an iOS build of this fingerprint
+        id: ios
+        if: steps.gate.outputs.fingerprint == 'true' && github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-marker
+          key: ios-simulator-${{ steps.fingerprint.outputs.ios }}
+          lookup-only: true
+
+      - name: Look for an Android APK of this fingerprint
+        id: apk
+        if: steps.gate.outputs.fingerprint == 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/mobile/.apk-cache
+          key: android-release-${{ steps.fingerprint.outputs.android }}-${{ github.sha }}
+          restore-keys: android-release-${{ steps.fingerprint.outputs.android }}-
+          lookup-only: true
+
+  # Release build for the Maestro jobs: it embeds the JS bundle, so the flows
   # run without Metro.
   android:
     name: Android release build
+    needs: plan
+    if: >-
+      needs.plan.outputs.verified != 'true' ||
+      (github.event_name == 'push' && needs.plan.outputs.apk-cached != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -71,37 +198,106 @@ jobs:
         working-directory: .
         run: bun install --frozen-lockfile
 
+      # The newest release APK built for this native fingerprint, whatever
+      # images it carries (the key never matches; the prefix does).
+      - name: Restore a release APK of this native fingerprint
+        id: apk
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/mobile/.apk-cache
+          key: android-release-${{ needs.plan.outputs.android }}-${{ github.sha }}
+          restore-keys: android-release-${{ needs.plan.outputs.android }}-
+
+      # Exit 3: the JS-required images changed, which only Gradle can
+      # compile in; any other failure (a JS build error) fails the job.
+      - name: Rebuild only the JS of the cached APK
+        id: repack
+        if: steps.apk.outputs.cache-matched-key != ''
+        run: |
+          set +e
+          bash scripts/ci-repack-apk.sh repack .apk-cache app-release.apk
+          status=$?
+          set -e
+          case $status in
+            0) echo "done=true" >> "$GITHUB_OUTPUT" ;;
+            3) ;;
+            *) exit "$status" ;;
+          esac
+
       - uses: actions/setup-java@v6
+        if: steps.repack.outputs.done != 'true'
         with:
           distribution: temurin
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.repack.outputs.done != 'true'
+
+      # Compiler cache for the native modules' C++ (CMake reads the launcher
+      # from the environment below): a fingerprint change rarely touches most
+      # of it.
+      - uses: hendrikmuhs/ccache-action@v1
+        if: steps.repack.outputs.done != 'true'
+        with:
+          key: android-release
+          max-size: 1G
 
       # android/ is generated (Continuous Native Generation) and gitignored.
       - name: Prebuild Android project
+        if: steps.repack.outputs.done != 'true'
         run: bunx expo prebuild --platform android --no-install
 
       # One ABI keeps CI fast. Expo's template signs release with the debug
       # keystore; the APK is not distributed.
       - name: Assemble release APK
+        if: steps.repack.outputs.done != 'true'
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: >-
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+          --no-daemon --build-cache
+          "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g"
+
+      # Keyed by the fingerprint and the JS-required images it was built with.
+      - name: Keep the APK for this fingerprint
+        id: keep
+        if: steps.repack.outputs.done != 'true'
+        run: |
+          rm -rf .apk-cache && mkdir .apk-cache
+          cp android/app/build/outputs/apk/release/app-release.apk .apk-cache/
+          bash scripts/ci-repack-apk.sh manifest android/app/build/generated/res/react/release > .apk-cache/assets.sha
+          cp .apk-cache/app-release.apk app-release.apk
+          echo "assets=$(sha1sum < .apk-cache/assets.sha | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the APK
+        if: steps.repack.outputs.done != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: apps/mobile/.apk-cache
+          key: android-release-${{ needs.plan.outputs.android }}-${{ steps.keep.outputs.assets }}
 
       - name: Upload release APK
         uses: actions/upload-artifact@v7
         with:
           name: android-release-apk
-          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: apps/mobile/app-release.apk
           retention-days: 1
 
   # The Maestro flows (apps/mobile/maestro, ports of the Playwright import
-  # specs) on an Android emulator, against the release APK built above.
+  # specs) against the release APK, spread over four emulators: ci-run.sh
+  # picks every fourth flow from the shard's own.
   android-e2e:
-    name: Android E2E (Maestro, emulator)
-    needs: android
+    name: Android E2E ${{ matrix.shard }}/4 (Maestro, emulator)
+    needs: [plan, android]
+    if: needs.plan.outputs.verified != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       MAESTRO_VERSION: "2.13.0"
     steps:
@@ -141,25 +337,28 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           disable-animations: true
-          script: bash apps/mobile/maestro/ci-run.sh apk/app-release.apk emulator-5554
+          script: bash apps/mobile/maestro/ci-run.sh apk/app-release.apk emulator-5554 ${{ matrix.shard }} 4
 
       - name: Upload Maestro output
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: maestro-output
+          name: maestro-output-${{ matrix.shard }}
           path: |
             maestro-report.xml
             maestro-debug
           retention-days: 7
 
   # Keeps iOS compiling while development happens on Windows (§0.9). No signing,
-  # no Apple account: a Simulator build only. Skipped after a merge to main:
-  # mobile-nightly.yml builds iOS in Release every night anyway, and macOS
-  # minutes cost 10x Linux ones.
+  # no Apple account: a Simulator build only, once per native fingerprint
+  # (a Debug build embeds no JS). On main that is what seeds it for later
+  # PRs; macOS minutes cost 10x Linux ones, so never twice.
   ios:
     name: iOS Simulator build
-    if: github.event_name != 'push'
+    needs: plan
+    if: >-
+      needs.plan.outputs.ios-built != 'true' &&
+      (needs.plan.outputs.verified != 'true' || github.event_name == 'push')
     runs-on: macos-latest
     timeout-minutes: 60
     defaults:
@@ -176,7 +375,16 @@ jobs:
         working-directory: .
         run: bun install --frozen-lockfile
 
+      # React Native's Podfile hook wraps clang in ccache when USE_CCACHE is
+      # set at `pod install` time (prebuild runs it).
+      - uses: hendrikmuhs/ccache-action@v1
+        with:
+          key: ios-simulator-debug
+          max-size: 2G
+
       - name: Prebuild iOS project
+        env:
+          USE_CCACHE: "1"
         run: bunx expo prebuild --platform ios
 
       - name: Build for iOS Simulator
@@ -191,3 +399,32 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build | tail -n 200
+
+  # Writes what this run proved for the next ones to find: the iOS build of
+  # this fingerprint, and the inputs when everything passed. On Linux, where
+  # `plan` looks them up (a cache entry is per OS).
+  record:
+    name: Record results
+    needs: [plan, android-e2e, ios]
+    if: >-
+      always() && needs.plan.result == 'success' &&
+      (needs.plan.outputs.verified != 'true' || github.event_name == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the marker
+        run: mkdir -p .ci-marker && echo "${{ github.sha }}" > .ci-marker/sha
+
+      - name: Record the iOS build of this fingerprint
+        if: needs.ios.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-marker
+          key: ios-simulator-${{ needs.plan.outputs.ios }}
+
+      - name: Record the verified inputs
+        if: needs.android-e2e.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
+        uses: actions/cache/save@v6
+        with:
+          path: .ci-marker
+          key: mobile-native-verified-${{ needs.plan.outputs.inputs }}
