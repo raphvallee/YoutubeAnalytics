@@ -73,6 +73,34 @@ export function originTargets(
 		.filter((t) => !cached.has(t.artistKey));
 }
 
+/** Plain code-point order: cheap on Hermes, unlike `localeCompare`. */
+function codePointOrder(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/**
+ * `originTargets` for a caller that already holds the lifetime play totals
+ * (`artistPlayTotals` / the `originPlays` answer) rather than the rows: the
+ * mobile engine ranks on its worker runtime and ships only this list
+ * (docs/MOBILE.md §2.6). `fresh` holds the artistKeys whose cached row is
+ * still inside the TTL. Ties break by code point, not `localeCompare`: the
+ * order only decides which artist is queried first, never what is shown, and
+ * thousands of `localeCompare` calls cost seconds on Hermes.
+ */
+export function rankOriginTargets(
+	plays: Map<string, { artist: string; plays: number }>,
+	fresh: ReadonlySet<string>,
+): OriginTarget[] {
+	const out: OriginTarget[] = [];
+	for (const [artistKey, t] of plays) {
+		if (fresh.has(artistKey)) continue;
+		out.push({ artistKey, artist: t.artist, plays: t.plays });
+	}
+	return out.sort(
+		(a, b) => b.plays - a.plays || codePointOrder(a.artist, b.artist),
+	);
+}
+
 /**
  * Pure decision matrix turning lookup results into a cache row (everything
  * but the primary key and timestamp). Priority: birth/foundation place >

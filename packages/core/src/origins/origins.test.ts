@@ -8,6 +8,7 @@ import {
 	ORIGIN_TTL_MS,
 	originFromLookups,
 	originTargets,
+	rankOriginTargets,
 } from "./origins";
 
 /** Fixed clock for the TTL cases, so they never depend on the real date. */
@@ -296,5 +297,41 @@ describe("originFromLookups", () => {
 		expect(row.precision).toBe("miss");
 		expect(row.countryName).toBe("Kosovo");
 		expect(row.countryCode).toBe("XK");
+	});
+});
+
+describe("rankOriginTargets", () => {
+	const plays = new Map([
+		["b", { artist: "B", plays: 3 }],
+		["a", { artist: "A", plays: 3 }],
+		["c", { artist: "C", plays: 9 }],
+		["d", { artist: "D", plays: 1 }],
+	]);
+
+	it("ranks by plays desc, ties by name, and skips fresh keys", () => {
+		expect(rankOriginTargets(plays, new Set(["d"]))).toEqual([
+			{ artistKey: "c", artist: "C", plays: 9 },
+			{ artistKey: "a", artist: "A", plays: 3 },
+			{ artistKey: "b", artist: "B", plays: 3 },
+		]);
+	});
+
+	it("matches originTargets for the same rows and cache", () => {
+		const records = [
+			rec({ artistKey: "x", artist: "X" }),
+			rec({ artistKey: "x", artist: "X" }),
+			rec({ artistKey: "y", artist: "Y" }),
+			rec({ artistKey: "z", artist: "Z" }),
+		];
+		const totals = new Map<string, { artist: string; plays: number }>();
+		for (const r of records) {
+			const key = r.artistKey as string;
+			const t = totals.get(key) ?? { artist: r.artist ?? key, plays: 0 };
+			t.plays += 1;
+			totals.set(key, t);
+		}
+		expect(rankOriginTargets(totals, new Set(["z"]))).toEqual(
+			originTargets(records, []).filter((t) => t.artistKey !== "z"),
+		);
 	});
 });
