@@ -4,6 +4,8 @@
  */
 
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
+import { scrubRestoredLibrary } from "./backup";
+import { restoreFromBackupIfNeeded } from "./backupNative";
 import { migrate } from "./schema";
 import type { SqlDb } from "./sql";
 
@@ -25,8 +27,16 @@ let opening: Promise<SqlDb> | null = null;
 
 export function openLibraryDatabase(): Promise<SqlDb> {
 	opening ??= (async () => {
+		// A device restored from backup gets the library copy, not the packs.
+		let restored = false;
+		try {
+			restored = restoreFromBackupIfNeeded(DATABASE_NAME);
+		} catch (err) {
+			console.warn("[storage] backup restore skipped:", err);
+		}
 		const db = asSqlDb(await openDatabaseAsync(DATABASE_NAME));
 		await migrate(db);
+		if (restored) await scrubRestoredLibrary(db);
 		return db;
 	})();
 	// A failed open must not stick: the next caller tries again.

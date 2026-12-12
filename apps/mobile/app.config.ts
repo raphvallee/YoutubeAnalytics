@@ -1,10 +1,11 @@
 /**
- * Dynamic layer over `app.json`: only what depends on the feature flags in
- * `src/constants/features.ts` lives here, so a flag flips native config and
- * the JS code path together.
+ * Dynamic layer over `app.json`: what depends on the feature flags in
+ * `src/constants/features.ts` (so a flag flips native config and the JS code
+ * path together), plus the local backup-rules plugin.
  */
 
 import type { ConfigContext, ExpoConfig } from "expo/config";
+import { withBackupRules } from "./plugins/withBackupRules.ts";
 import { SHARE_TARGET_ENABLED } from "./src/constants/features.ts";
 
 /** What the share target accepts: Takeout history, playlists and zips. */
@@ -34,5 +35,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 			},
 		]);
 	}
-	return { ...config, plugins } as ExpoConfig;
+	return withBackupRules({ ...config, plugins } as ExpoConfig);
 };

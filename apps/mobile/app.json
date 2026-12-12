@@ -110,6 +110,12 @@
 			],
 			"expo-sqlite",
 			[
+				"expo-local-authentication",
+				{
+					"faceIDPermission": "Allow $(PRODUCT_NAME) to use Face ID to unlock your library."
+				}
+			],
+			[
 				"expo-media-library",
 				{
 					"photosPermission": "Allow $(PRODUCT_NAME) to save chart images to your photos.",

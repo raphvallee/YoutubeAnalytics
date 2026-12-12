@@ -24,6 +24,7 @@
  */
 
 import type { DatasetMeta, LikedTrack } from "@musalytics/core/model/types";
+import { insertLikes } from "./likes";
 import {
 	type PackFiles,
 	STREAMS,
@@ -120,25 +121,28 @@ export async function commitDataset(
 			generation - 1,
 		]);
 		await writeDatasetMeta(tx, meta);
-		if (input.likes !== null) {
-			await tx.runAsync("DELETE FROM likes", []);
-			for (const like of input.likes) {
-				await tx.runAsync(
-					"INSERT OR REPLACE INTO likes (id, video_id, title, channel, added_at, source_file) VALUES (?, ?, ?, ?, ?, ?)",
-					[
-						like.id,
-						like.videoId,
-						like.title,
-						like.channel,
-						like.addedAt,
-						like.sourceFile,
-					],
-				);
-			}
-		}
+		if (input.likes !== null) await insertLikes(tx, input.likes);
 	});
 	rotate(files);
 	return generation;
+}
+
+/**
+ * "Clear data" (web `clearDataset`): drop the stream rows and the dataset
+ * meta. Likes, snapshots, origins and settings stay, as on web. The manifest
+ * goes first, so a crash halfway leaves files no manifest row points at, which
+ * startup validation already reads as an empty library.
+ */
+export async function clearDataset(
+	deps: Pick<CommitDeps, "db" | "files">,
+): Promise<void> {
+	await deps.db.withExclusiveTransactionAsync(async (tx) => {
+		await tx.runAsync("DELETE FROM pack_manifest", []);
+		await writeDatasetMeta(tx, null);
+	});
+	for (const name of [STREAMS, STREAMS_TMP, STREAMS_PREV]) {
+		deps.files.delete(name);
+	}
 }
 
 function rotate(files: PackFiles): void {

@@ -1,22 +1,50 @@
-import { formatDateTime, formatDuration } from "@musalytics/core/lib/format";
+import {
+	formatBytes,
+	formatDateTime,
+	formatDuration,
+} from "@musalytics/core/lib/format";
 import { ORIGIN_TTL_MONTHS } from "@musalytics/core/origins/origins";
-import Constants from "expo-constants";
-import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { openBrowserAsync } from "expo-web-browser";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
 	Alert,
 	Platform,
 	ScrollView,
 	StyleSheet,
 	Switch,
+	TextInput,
 	View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
+import { Menu } from "@/components/Menu";
 import { formatCount } from "@/music/format";
+import { CONTACT_URL } from "@/origins/http";
+import { usePrivacyStore } from "@/privacy/store";
+import {
+	datasetYears,
+	parseWidgetRange,
+	WIDGET_RANGE_KEY,
+	type WidgetRange,
+	widgetRangeLabel,
+} from "@/settings/widgetRange";
+import { useBackupStore } from "@/state/backup";
+import { useDatasetStore } from "@/state/dataset";
 import { useOriginsStore } from "@/state/origins";
-import { colors, maxContentWidth, palette, radius, space } from "@/theme";
+import { getPrefs } from "@/state/prefs";
+import { appDataBytes } from "@/storage/backupNative";
+import {
+	colors,
+	fonts,
+	maxContentWidth,
+	palette,
+	radius,
+	space,
+} from "@/theme";
+import { statusLine } from "@/update/gate";
+import { INSTALLED_VERSION, useUpdateStore } from "@/update/store";
 
 function Group({
 	title,
@@ -62,9 +90,71 @@ function BrandSwitch({
 	);
 }
 
+function useAppDataSize(): number | null {
+	const [bytes, setBytes] = useState<number | null>(null);
+	useFocusEffect(
+		useCallback(() => {
+			try {
+				setBytes(appDataBytes());
+			} catch {
+				setBytes(null);
+			}
+		}, []),
+	);
+	return bytes;
+}
+
+function WidgetRangeRow() {
+	const meta = useDatasetStore((s) => s.meta);
+	const [range, setRange] = useState<WidgetRange>("all");
+	const [open, setOpen] = useState(false);
+	useEffect(() => {
+		void getPrefs().then((p) =>
+			setRange(parseWidgetRange(p.get(WIDGET_RANGE_KEY))),
+		);
+	}, []);
+	const choose = (next: WidgetRange) => {
+		setRange(next);
+		void getPrefs().then((p) =>
+			p.set(WIDGET_RANGE_KEY, next === "all" ? null : next),
+		);
+	};
+	const years = meta ? datasetYears(meta.minTs, meta.maxTs) : [];
+	return (
+		<View>
+			<ListRow
+				title="Data range"
+				subtitle="Top artists widget: all time or one year of your data"
+				value={widgetRangeLabel(range)}
+				onPress={() => setOpen(true)}
+				testID="widget-range"
+				last
+			/>
+			<Menu
+				open={open}
+				onClose={() => setOpen(false)}
+				title="Widget data range"
+				anchor={{ right: 0, bottom: 0 }}
+				items={[
+					{
+						label: "All time",
+						selected: range === "all",
+						onPress: () => choose("all"),
+					},
+					...years.map((y) => ({
+						label: String(y),
+						selected: range === String(y),
+						onPress: () => choose(String(y) as WidgetRange),
+					})),
+				]}
+			/>
+		</View>
+	);
+}
+
 /**
- * Settings sheet (§6.6). Artist origins is wired (M7: switch persisted in
- * Prefs, status, run / stop, clear cache); the other groups are wired in M8.
+ * Settings sheet (§6.6): Artist origins (M7), Privacy, Storage, Widgets and
+ * About (M8).
  */
 export default function SettingsScreen() {
 	const insets = useSafeAreaInsets();
@@ -78,8 +168,23 @@ export default function SettingsScreen() {
 	const originStatus = origins.running
 		? `${formatCount(origins.progress.done)} of ${formatCount(origins.progress.total)}, running${Platform.OS === "android" ? " in the background" : ""}`
 		: `${formatCount(placed)} of ${formatCount(origins.cache.length)} artists placed${origins.error ? ` · stopped: ${origins.error}` : ""}${__DEV__ ? ` · ${origins.requests} requests this run` : ""}`;
-	const [checkUpdates, setCheckUpdates] = useState(true);
-	const version = Constants.expoConfig?.version ?? "dev";
+	const privacy = usePrivacyStore();
+	const backup = useBackupStore();
+	const update = useUpdateStore();
+	const dataBytes = useAppDataSize();
+	const [urlDraft, setUrlDraft] = useState<string | null>(null);
+	useEffect(() => {
+		void usePrivacyStore.getState().init();
+		void useBackupStore.getState().init();
+		void useUpdateStore.getState().init();
+	}, []);
+	const updateStatus = statusLine({
+		installed: INSTALLED_VERSION,
+		enabled: update.enabled,
+		cache: update.cache,
+		checking: update.checking,
+		formatTime: formatDateTime,
+	});
 
 	return (
 		<ScrollView
@@ -160,32 +265,109 @@ export default function SettingsScreen() {
 						last
 					/>
 				</Group>
-				<Group title="Privacy">
+				<Group
+					title="Privacy"
+					footer={
+						Platform.OS === "android"
+							? "Hide in app switcher blanks the app in Recents and also blocks screenshots and screen recording."
+							: "Hide in app switcher blurs the app in the app switcher."
+					}
+				>
 					<ListRow
-						title="Biometric lock"
-						subtitle="Coming in a later version"
+						title={
+							Platform.OS === "ios"
+								? "Face ID / Touch ID lock"
+								: "Biometric lock"
+						}
+						subtitle="Ask to unlock on launch and after a minute in the background"
+						trailing={
+							<BrandSwitch
+								label="Biometric lock"
+								value={privacy.lockEnabled}
+								onValueChange={(on) => {
+									void privacy.setLockEnabled(on).then((reason) => {
+										if (reason) Alert.alert("Lock unavailable", reason);
+									});
+								}}
+							/>
+						}
+						testID="privacy-lock"
 					/>
 					<ListRow
 						title="Hide in app switcher"
+						trailing={
+							<BrandSwitch
+								label="Hide in app switcher"
+								value={privacy.hideInSwitcher}
+								onValueChange={(on) => privacy.setHideInSwitcher(on)}
+							/>
+						}
+						testID="privacy-hide"
+						last
+					/>
+				</Group>
+				<Group
+					title="Storage"
+					footer={`Off by default. When on, a copy of your settings, likes and artist origins goes into the ${Platform.OS === "ios" ? "iCloud" : "Google"} device backup. Stream history never does (it can exceed the backup quota): use Export library to move it to another device.${backup.error ? ` Last backup copy failed: ${backup.error}` : ""}`}
+				>
+					<ListRow
+						title="App data"
+						value={dataBytes === null ? "-" : formatBytes(dataBytes)}
+						testID="storage-size"
+					/>
+					<ListRow
+						title="Include in device backup"
+						trailing={
+							<BrandSwitch
+								label="Include in device backup"
+								value={backup.enabled}
+								onValueChange={(on) => void backup.setEnabled(on)}
+							/>
+						}
+						testID="storage-backup"
+					/>
+					{/* TODO(M9): export / import library file (§6.9). */}
+					<ListRow
+						title="Export / import library"
 						subtitle="Coming in a later version"
 						last
 					/>
 				</Group>
-				<Group title="Storage">
-					<ListRow title="App data" value="0 B" />
-					<ListRow title="Export library" subtitle="Coming soon" last />
+				<Group title="Widgets">
+					<WidgetRangeRow />
 				</Group>
-				<Group title="About">
-					<ListRow title="Version" value={version} />
+				<Group
+					title="About"
+					footer="The update check reads one small file from the Musalytics website, at most once a day. Nothing about you or your library is sent."
+				>
+					<ListRow title="Version" value={INSTALLED_VERSION} />
+					<ListRow
+						title="Update status"
+						subtitle={updateStatus}
+						onPress={update.enabled ? () => void update.check(true) : undefined}
+						accessibilityLabel={`Update status: ${updateStatus}. Tap to check now`}
+						testID="update-status"
+					/>
 					<ListRow
 						title="Check for updates"
 						trailing={
 							<BrandSwitch
 								label="Check for updates"
-								value={checkUpdates}
-								onValueChange={setCheckUpdates}
+								value={update.enabled}
+								onValueChange={(on) => update.setEnabled(on)}
 							/>
 						}
+						testID="update-switch"
+					/>
+					<ListRow
+						title="Source code on GitHub"
+						onPress={() => void openBrowserAsync(CONTACT_URL)}
+						testID="about-github"
+					/>
+					<ListRow
+						title="Open-source licenses"
+						onPress={() => router.push("/licenses")}
+						testID="about-licenses"
 						last
 					/>
 				</Group>
@@ -205,8 +387,26 @@ export default function SettingsScreen() {
 						<ListRow
 							title="Engine"
 							onPress={() => router.push("/dev/engine")}
-							last
 						/>
+						<View style={styles.devField}>
+							<AppText variant="label" tone="muted">
+								version.json URL (empty = the website)
+							</AppText>
+							<TextInput
+								value={urlDraft ?? update.urlOverride ?? ""}
+								onChangeText={setUrlDraft}
+								onEndEditing={() => {
+									if (urlDraft !== null) update.setUrlOverride(urlDraft);
+									setUrlDraft(null);
+								}}
+								placeholder="http://localhost:8099/version.json"
+								placeholderTextColor={colors.mutedForeground}
+								autoCapitalize="none"
+								autoCorrect={false}
+								style={styles.devInput}
+								testID="dev-update-url"
+							/>
+						</View>
 					</Group>
 				) : null}
 			</View>
@@ -231,4 +431,15 @@ const styles = StyleSheet.create({
 		paddingHorizontal: space.md,
 	},
 	groupFooter: { marginHorizontal: space.md },
+	devField: { paddingVertical: space.sm, gap: space.xs },
+	devInput: {
+		borderWidth: StyleSheet.hairlineWidth * 2,
+		borderColor: colors.border,
+		borderRadius: radius.control,
+		paddingHorizontal: space.sm,
+		paddingVertical: space.xs,
+		color: colors.foreground,
+		fontFamily: fonts.mono,
+		fontSize: 13,
+	},
 });

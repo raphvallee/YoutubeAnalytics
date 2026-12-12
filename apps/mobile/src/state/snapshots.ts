@@ -13,10 +13,17 @@
 import { create } from "zustand";
 import { analytics } from "@/engine/client";
 import { callEngine } from "@/engine/runtime";
+import { newId } from "@/lib/ports";
 import { openLibraryDatabase } from "@/storage/database";
 import { snapshotPack } from "@/storage/packFiles";
 import { nativePackFiles } from "@/storage/packFilesNative";
-import { listSnapshots, type SnapshotRow } from "@/storage/snapshots";
+import {
+	deleteSnapshot,
+	listSnapshots,
+	renameSnapshot,
+	type SnapshotRow,
+	saveSnapshot,
+} from "@/storage/snapshots";
 
 interface SnapshotsState {
 	list: SnapshotRow[];
@@ -26,6 +33,10 @@ interface SnapshotsState {
 	loadedGeneration: number | null;
 	reload(): Promise<void>;
 	select(id: string | null): Promise<void>;
+	/** Copy the current dataset under `name`; false when there is none. */
+	save(name: string): Promise<boolean>;
+	rename(id: string, name: string): Promise<void>;
+	remove(id: string): Promise<void>;
 }
 
 const files = nativePackFiles();
@@ -71,6 +82,26 @@ export const useSnapshotsStore = create<SnapshotsState>((set, get) => ({
 		const generation = await loadIntoEngine(row);
 		if (my !== seq) return;
 		set({ loadedGeneration: generation });
+	},
+
+	async save(name) {
+		const db = await openLibraryDatabase();
+		const row = await saveSnapshot({ db, files, newId, now: Date.now }, name);
+		await get().reload();
+		return row !== null;
+	},
+
+	async rename(id, name) {
+		await renameSnapshot(await openLibraryDatabase(), id, name);
+		await get().reload();
+		const active = get().active;
+		if (active?.id === id) set({ active: { ...active, name } });
+	},
+
+	async remove(id) {
+		if (get().active?.id === id) await get().select(null);
+		await deleteSnapshot({ db: await openLibraryDatabase(), files }, id);
+		await get().reload();
 	},
 }));
 

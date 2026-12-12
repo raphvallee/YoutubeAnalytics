@@ -12,7 +12,9 @@
 		"test": "jest",
 		"icons": "bun scripts/render-icons.ts",
 		"engine": "bun scripts/build-engine.ts",
-		"engine:check": "bun scripts/build-engine.ts --check"
+		"engine:check": "bun scripts/build-engine.ts --check",
+		"licenses": "bun scripts/generate-licenses.ts",
+		"licenses:check": "bun scripts/generate-licenses.ts --check"
 	},
 	"dependencies": {
 		"@expo-google-fonts/geist": "^0.4.2",
@@ -32,8 +34,10 @@
 		"expo-font": "~58.0.12",
 		"expo-haptics": "~58.0.8",
 		"expo-linking": "~58.0.17",
+		"expo-local-authentication": "~58.0.3",
 		"expo-media-library": "~58.0.15",
 		"expo-router": "~58.0.35",
+		"expo-screen-capture": "~58.0.6",
 		"expo-sharing": "~58.0.24",
 		"expo-splash-screen": "~58.0.15",
 		"expo-sqlite": "~58.0.18",
@@ -62,6 +66,7 @@
 		"@types/d3-geo": "^3.1.1",
 		"@types/geojson": "^7946.0.16",
 		"@types/jest": "30.0.0",
+		"@types/node": "24.13.3",
 		"@types/react": "~19.3.0",
 		"@types/topojson-client": "^3.1.5",
 		"@types/topojson-specification": "^1.0.5",

@@ -159,6 +159,11 @@ jobs:
       - name: Engine bundle is up to date
         run: bun run engine:check
 
+      # Settings > About > Licenses is generated from the installed runtime
+      # dependencies; it must follow dependency changes.
+      - name: Licenses list is up to date
+        run: bun run licenses:check
+
       # The storage tests run real SQL through Node's built-in node:sqlite.
       - uses: actions/setup-node@v6
         with:

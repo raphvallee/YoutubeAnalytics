@@ -15,11 +15,15 @@ import { analytics } from "@/engine/client";
 import { startLongTaskMonitor } from "@/engine/longTasks";
 import { callEngine } from "@/engine/runtime";
 import type { EncodedPack } from "@/engine/worker/engineCore";
-import { commitDataset, validateOnStartup } from "@/storage/commit";
+import {
+	clearDataset,
+	commitDataset,
+	validateOnStartup,
+} from "@/storage/commit";
 import { openLibraryDatabase } from "@/storage/database";
+import { clearLikes, readLikes, replaceLikes } from "@/storage/likes";
 import { STREAMS } from "@/storage/packFiles";
 import { nativePackFiles } from "@/storage/packFilesNative";
-import type { SqlDb } from "@/storage/sql";
 
 export type DatasetStatus = "idle" | "loading" | "empty" | "ready" | "error";
 
@@ -60,31 +64,13 @@ interface DatasetState {
 		meta: DatasetMeta,
 		likes: LikedTrack[] | null,
 	): Promise<void>;
+	/** "Clear data": drop the rows and meta (likes and snapshots stay). */
+	clear(): Promise<void>;
+	/** Replace the likes (playlist upload); empty clears them. */
+	setLikes(likes: LikedTrack[]): Promise<void>;
 }
 
 const files = nativePackFiles();
-
-async function readLikes(db: SqlDb): Promise<LikedTrack[]> {
-	const rows = await db.getAllAsync<{
-		id: string;
-		video_id: string | null;
-		title: string;
-		channel: string | null;
-		added_at: string | null;
-		source_file: string;
-	}>(
-		"SELECT id, video_id, title, channel, added_at, source_file FROM likes",
-		[],
-	);
-	return rows.map((r) => ({
-		id: r.id,
-		videoId: r.video_id,
-		title: r.title,
-		channel: r.channel,
-		addedAt: r.added_at,
-		sourceFile: r.source_file,
-	}));
-}
 
 export const useDatasetStore = create<DatasetState>((set, get) => ({
 	status: "idle",
@@ -191,5 +177,22 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			packGeneration: generation,
 			...(likes === null ? {} : { likesCount: likes.length }),
 		});
+	},
+
+	async clear() {
+		await clearDataset({ db: await openLibraryDatabase(), files });
+		await get().load();
+	},
+
+	async setLikes(likes) {
+		const db = await openLibraryDatabase();
+		if (likes.length === 0) await clearLikes(db);
+		else await replaceLikes(db, likes);
+		// The engine's copy of the likes is stale: a new generation re-asks
+		// every page with the new likes in place.
+		await analytics.invalidateAnalytics((generation) =>
+			callEngine({ op: "setLikes", likes, generation }),
+		);
+		set({ likesCount: likes.length });
 	},
 }));

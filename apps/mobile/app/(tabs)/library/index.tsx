@@ -16,10 +16,16 @@ import { exampleBytes } from "@/import/example";
 import { useIncomingFiles } from "@/import/incoming";
 import type { PickedFile } from "@/import/sources";
 import { pickedFromUri, useImportStore } from "@/import/useImport";
+import {
+	DatasetCard,
+	LikesCard,
+	SnapshotsCard,
+} from "@/library/LibrarySections";
 import { placedLine } from "@/map/points";
 import { useDatasetStore } from "@/state/dataset";
 import { useOriginsStore } from "@/state/origins";
 import { colors, radius, space } from "@/theme";
+import { UpdateBanner } from "@/update/UpdateViews";
 
 const ZIP_TYPES = [
 	"application/zip",
@@ -50,10 +56,6 @@ async function pick(type: string | string[], multiple: boolean) {
 	);
 }
 
-function formatDay(ts: number): string {
-	return ts ? new Date(ts).toLocaleDateString() : "-";
-}
-
 /**
  * The "placed" counter (§2.6): it depends on the lookup, so while the lookup
  * is off the row says so and enables it on tap.
@@ -75,7 +77,6 @@ function OriginsRow() {
 					router.navigate("/map");
 				}}
 				testID="library-origins"
-				last
 			/>
 		);
 	}
@@ -85,7 +86,6 @@ function OriginsRow() {
 			subtitle={placedLine(cache)}
 			onPress={() => router.navigate("/map")}
 			testID="library-origins"
-			last
 		/>
 	);
 }
@@ -94,7 +94,6 @@ export default function LibraryScreen() {
 	const router = useRouter();
 	const meta = useDatasetStore((s) => s.meta);
 	const datasetStatus = useDatasetStore((s) => s.status);
-	const likesCount = useDatasetStore((s) => s.likesCount);
 	const rows = useImportStore((s) => s.rows);
 	const mode = useImportStore((s) => s.mode);
 	const importing = useImportStore((s) => s.importing);
@@ -152,6 +151,7 @@ export default function LibraryScreen() {
 					),
 				}}
 			/>
+			<UpdateBanner />
 			{showOnboarding ? (
 				<TakeoutOnboarding
 					onChooseFiles={() => void chooseFiles()}
@@ -234,34 +234,20 @@ export default function LibraryScreen() {
 
 			{result ? <ImportReport result={result} /> : null}
 
+			<DatasetCard meta={meta} busy={importing} />
+			<LikesCard />
+			<SnapshotsCard hasDataset={rowCount > 0} />
+
 			<Card title="On this phone">
-				<ListRow
-					title="Imported dataset"
-					subtitle={
-						meta && rowCount > 0
-							? `${rowCount.toLocaleString()} streams · ${meta.musicCount.toLocaleString()} music · ${meta.youtubeCount.toLocaleString()} YouTube`
-							: "Nothing imported"
-					}
-				/>
-				{meta && rowCount > 0 ? (
-					<ListRow
-						title="Date range"
-						subtitle={`${formatDay(meta.minTs)} - ${formatDay(meta.maxTs)} · ${meta.fileCount} file${meta.fileCount === 1 ? "" : "s"} imported`}
-					/>
-				) : null}
-				<ListRow
-					title="Liked playlist"
-					subtitle={
-						likesCount > 0
-							? `${likesCount.toLocaleString()} liked tracks`
-							: "None"
-					}
-				/>
-				<ListRow
-					title="Snapshots"
-					subtitle="One is saved before every replace"
-				/>
 				<OriginsRow />
+				{/* TODO(M9): library export file (§6.9). Replace this row's
+				    subtitle and add onPress once the M9 export module exists. */}
+				<ListRow
+					title="Export library"
+					subtitle="Coming in a later version"
+					testID="library-export"
+					last
+				/>
 			</Card>
 		</Screen>
 	);

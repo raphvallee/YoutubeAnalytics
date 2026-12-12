@@ -4,10 +4,15 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { LockScreen } from "@/privacy/LockScreen";
+import { startPrivacyWatch, usePrivacyStore } from "@/privacy/store";
+import { startBackupWatch } from "@/state/backup";
 import { useDatasetStore } from "@/state/dataset";
 import { resumePendingLookup } from "@/state/origins";
 import { colors, navigationTheme } from "@/theme";
 import { useBrandFonts } from "@/theme/fonts";
+import { startUpdateChecks, useUpdateStore } from "@/update/store";
+import { UpdateBlocker } from "@/update/UpdateViews";
 
 SplashScreen.preventAutoHideAsync();
 // Start the engine and load the committed library while the splash screen is
@@ -19,14 +24,31 @@ void useDatasetStore
 	.load()
 	.then(() => resumePendingLookup())
 	.catch(() => {});
+// Privacy first: the splash stays up until we know whether to lock (§6.6).
+void usePrivacyStore.getState().init();
+void useUpdateStore.getState().init();
 
 export default function RootLayout() {
 	const [fontsLoaded, fontError] = useBrandFonts();
-	const ready = fontsLoaded || fontError !== null;
+	const privacyReady = usePrivacyStore((s) => s.hydrated);
+	const ready = (fontsLoaded || fontError !== null) && privacyReady;
 
 	useEffect(() => {
 		if (ready) SplashScreen.hideAsync();
 	}, [ready]);
+
+	// Update gate (§6.10), biometric re-lock and the backup copy all follow
+	// the app between foreground and background.
+	useEffect(() => {
+		const stops = [
+			startUpdateChecks(),
+			startPrivacyWatch(),
+			startBackupWatch(),
+		];
+		return () => {
+			for (const stop of stops) stop();
+		};
+	}, []);
 
 	if (!ready) return null;
 
@@ -49,6 +71,26 @@ export default function RootLayout() {
 							sheetGrabberVisible: true,
 							sheetCornerRadius: 24,
 							contentStyle: { backgroundColor: colors.card },
+						}}
+					/>
+					<Stack.Screen
+						name="snapshot-name"
+						options={{
+							presentation: "formSheet",
+							sheetAllowedDetents: "fitToContents",
+							sheetGrabberVisible: true,
+							sheetCornerRadius: 24,
+							contentStyle: { backgroundColor: colors.card },
+						}}
+					/>
+					<Stack.Screen
+						name="licenses"
+						options={{
+							presentation: "modal",
+							headerShown: true,
+							title: "Open-source licenses",
+							headerStyle: { backgroundColor: colors.background },
+							headerTintColor: colors.foreground,
 						}}
 					/>
 					<Stack.Screen
@@ -102,6 +144,8 @@ export default function RootLayout() {
 						}}
 					/>
 				</Stack>
+				<UpdateBlocker />
+				<LockScreen />
 			</ThemeProvider>
 		</GestureHandlerRootView>
 	);

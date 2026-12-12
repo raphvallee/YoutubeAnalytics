@@ -2,8 +2,8 @@
  * Snapshots as pack copies (docs/MOBILE.md §2.4). Saving one copies the
  * committed `streams.pack` to `snap-<id>.pack` natively, so it costs no JS
  * work at any dataset size, then records it in the `snapshots` table. The
- * list / rename / delete UI is M8; import uses `saveSnapshot` to keep the
- * web's "snapshot before replace" undo.
+ * Library tab saves, renames and deletes them (M8); import uses
+ * `saveSnapshot` to keep the web's "snapshot before replace" undo.
  */
 
 import { readManifest } from "./commit";
@@ -62,4 +62,22 @@ export function listSnapshots(db: SqlDb): Promise<SnapshotRow[]> {
 		"SELECT id, name, created_at, row_count, sha1 FROM snapshots ORDER BY created_at DESC",
 		[],
 	);
+}
+
+export async function renameSnapshot(
+	db: SqlDb,
+	id: string,
+	name: string,
+): Promise<void> {
+	await db.runAsync("UPDATE snapshots SET name = ? WHERE id = ?", [name, id]);
+}
+
+/** Remove the row first: a crash then leaves an orphan file, never a row
+ * pointing at nothing. */
+export async function deleteSnapshot(
+	deps: Pick<SnapshotDeps, "db" | "files">,
+	id: string,
+): Promise<void> {
+	await deps.db.runAsync("DELETE FROM snapshots WHERE id = ?", [id]);
+	deps.files.delete(snapshotPack(id));
 }

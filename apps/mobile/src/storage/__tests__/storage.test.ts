@@ -5,7 +5,9 @@ import {
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { memoryDb, memoryFiles } from "@/test/memoryDb";
+import { scrubRestoredLibrary, writeBackupCopy } from "../backup";
 import {
+	clearDataset,
 	commitDataset,
 	type ManifestRow,
 	planRecovery,
@@ -13,6 +15,7 @@ import {
 	readManifest,
 	validateOnStartup,
 } from "../commit";
+import { clearLikes, readLikes, replaceLikes } from "../likes";
 import { STREAMS, STREAMS_PREV, STREAMS_TMP, snapshotPack } from "../packFiles";
 import { loadSqlitePrefs } from "../prefs";
 import {
@@ -21,7 +24,12 @@ import {
 	SCHEMA_VERSION,
 	SchemaTooNewError,
 } from "../schema";
-import { listSnapshots, saveSnapshot } from "../snapshots";
+import {
+	deleteSnapshot,
+	listSnapshots,
+	renameSnapshot,
+	saveSnapshot,
+} from "../snapshots";
 
 function meta(rowCount: number): DatasetMeta {
 	return {
@@ -278,5 +286,126 @@ describe("snapshots", () => {
 		});
 		expect(await files.sha1(snapshotPack("s1"))).toBe(p.sha1);
 		expect(await listSnapshots(db)).toEqual([row]);
+	});
+});
+
+describe("snapshot rename and delete", () => {
+	it("renames in place and deletes row and file", async () => {
+		const { db, files, deps } = await setup();
+		let n = 0;
+		const snapDeps = { db, files, newId: () => `s${++n}`, now: () => n };
+		await commitDataset(deps, {
+			pack: pack(3, 10),
+			meta: meta(10),
+			likes: null,
+		});
+		await saveSnapshot(snapDeps, "a");
+		await saveSnapshot(snapDeps, "b");
+		await renameSnapshot(db, "s1", "renamed");
+		expect((await listSnapshots(db)).map((s) => s.name).sort()).toEqual([
+			"b",
+			"renamed",
+		]);
+		await deleteSnapshot({ db, files }, "s1");
+		expect((await listSnapshots(db)).map((s) => s.id)).toEqual(["s2"]);
+		expect(files.exists(snapshotPack("s1"))).toBe(false);
+		expect(files.exists(snapshotPack("s2"))).toBe(true);
+	});
+});
+
+describe("clear data", () => {
+	it("drops rows and meta, keeps likes and snapshots", async () => {
+		const { db, files, deps } = await setup();
+		const like = {
+			id: "v1",
+			videoId: "v1",
+			title: "Song",
+			channel: "Artist",
+			addedAt: null,
+			sourceFile: "likes.csv",
+		};
+		await commitDataset(deps, {
+			pack: pack(1, 5),
+			meta: meta(5),
+			likes: [like],
+		});
+		await commitDataset(deps, { pack: pack(2, 6), meta: meta(6), likes: null });
+		await saveSnapshot({ db, files, newId: () => "s", now: () => 1 }, "keep");
+		await clearDataset({ db, files });
+		expect(await readManifest(db)).toEqual([]);
+		expect(await readDatasetMeta(db)).toBeNull();
+		expect(files.exists(STREAMS)).toBe(false);
+		expect(files.exists(STREAMS_PREV)).toBe(false);
+		expect(await readLikes(db)).toEqual([like]);
+		expect((await listSnapshots(db)).length).toBe(1);
+		const after = await validateOnStartup({ db, files });
+		expect(after.generation).toBeNull();
+	});
+});
+
+describe("likes", () => {
+	it("replaces all likes, and clears them", async () => {
+		const { db } = await setup();
+		const mk = (id: string) => ({
+			id,
+			videoId: id,
+			title: id,
+			channel: null,
+			addedAt: null,
+			sourceFile: "f.csv",
+		});
+		await replaceLikes(db, [mk("a"), mk("b")]);
+		await replaceLikes(db, [mk("c")]);
+		expect((await readLikes(db)).map((l) => l.id)).toEqual(["c"]);
+		await clearLikes(db);
+		expect(await readLikes(db)).toEqual([]);
+	});
+});
+
+describe("device backup copy", () => {
+	it("writes a readable copy and scrubs a restored one", async () => {
+		const { db, files, deps } = await setup();
+		await commitDataset(deps, { pack: pack(4, 8), meta: meta(8), likes: null });
+		await saveSnapshot({ db, files, newId: () => "s", now: () => 1 }, "x");
+		const prefs = await loadSqlitePrefs(db);
+		prefs.set("origin-lookup-optin", "0");
+		await prefs.flush();
+		const { mkdtempSync, rmSync } = require("node:fs") as {
+			mkdtempSync(prefix: string): string;
+			rmSync(path: string, opts: { recursive: boolean; force: boolean }): void;
+		};
+		const { join } = require("node:path") as {
+			join(...parts: string[]): string;
+		};
+		const { tmpdir } = require("node:os") as { tmpdir(): string };
+		const dir = mkdtempSync(join(tmpdir(), "musalytics-backup-"));
+		try {
+			const path = join(dir, "it's.db");
+			await writeBackupCopy(db, path);
+			const { DatabaseSync } = require("node:sqlite") as {
+				DatabaseSync: new (
+					p: string,
+				) => {
+					prepare(sql: string): { get(): unknown };
+					close(): void;
+				};
+			};
+			const copy = new DatabaseSync(path);
+			expect(
+				copy
+					.prepare(
+						"SELECT value FROM settings WHERE key = 'origin-lookup-optin'",
+					)
+					.get(),
+			).toEqual({ value: "0" });
+			copy.close();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+		await scrubRestoredLibrary(db);
+		expect(await readManifest(db)).toEqual([]);
+		expect(await listSnapshots(db)).toEqual([]);
+		expect(await readDatasetMeta(db)).toBeNull();
+		expect((await loadSqlitePrefs(db)).get("origin-lookup-optin")).toBe("0");
 	});
 });
