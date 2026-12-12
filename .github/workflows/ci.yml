@@ -3,11 +3,11 @@ name: CI
 # PR gate only. Pushes to main are already gated by deploy.yml, which runs the
 # web checks before publishing to GitHub Pages.
 #
-# Fast by design: lint, typecheck and unit tests, then the Playwright smoke,
-# each only for the part of the repo the PR touches. The Android / iOS native
-# builds and the Maestro flows live in mobile-native.yml: they only run when a
-# PR changes what the native projects are generated from, on demand, and after
-# a merge to main (docs/MOBILE.md §8).
+# Fast by design: lint, typecheck and unit tests, and the Playwright smoke,
+# as parallel jobs, each only for the part of the repo the PR touches. The
+# Android / iOS native builds and the Maestro flows live in mobile-native.yml:
+# they only run when a PR changes what the native projects are generated
+# from, on demand, and after a merge to main (docs/MOBILE.md §8).
 on:
   pull_request:
 
@@ -85,15 +85,13 @@ jobs:
         run: bun run check
 
   # Web app and the packages it depends on (`@musalytics/web...` = web, core,
-  # tokens): typecheck, unit tests, build, then the Playwright smoke against
-  # that build. One job, so the e2e reuses this checkout and install instead
-  # of paying for a second runner and an artifact round trip.
+  # tokens): typecheck and unit tests. The E2E job runs beside it.
   web:
-    name: Web (typecheck, test, build, E2E)
+    name: Web (typecheck, test)
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -117,12 +115,52 @@ jobs:
       - name: Test
         run: bun run --filter '@musalytics/web...' test
 
-      - name: Build
-        run: bun run build
+  # Vite build, then the Playwright smoke against it. The typecheck half of
+  # `bun run build` is the web job's.
+  e2e:
+    name: Web E2E (build, Playwright)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
 
-      - name: Install Chromium
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
         working-directory: apps/web
-        run: bunx playwright install --with-deps chromium
+        run: bunx vite build
+
+      # Only the headless shell the tests run in, cached per Playwright
+      # version. No `--with-deps`: the runner image already has Chrome's
+      # system libraries, and the apt step was most of the install time.
+      - name: Playwright version
+        id: playwright
+        working-directory: apps/web
+        run: echo "version=$(bunx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium headless shell
+        working-directory: apps/web
+        run: bunx playwright install --only-shell chromium
 
       # Playwright's default reporter prints only to the log; `html` writes the
       # report uploaded below. It does not serve the report under CI.

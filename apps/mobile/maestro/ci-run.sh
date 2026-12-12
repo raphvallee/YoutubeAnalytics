@@ -4,10 +4,16 @@
 # a screenshot, the view tree and logcat under maestro-debug/ so a failure on
 # the runner can be read from the uploaded artifact.
 #
-#   bash apps/mobile/maestro/ci-run.sh <apk> [adb serial]
+#   bash apps/mobile/maestro/ci-run.sh <apk> [adb serial] [shard total]
+#
+# With a shard (1-based) and a total, runs every total-th flow in name order
+# from the shard-th: mobile-native.yml spreads the flows over parallel
+# emulators that way. A new flow joins a shard without any listing to update.
 set -uo pipefail
 apk="$1"
 serial="${2:-emulator-5554}"
+shard="${3:-1}"
+total="${4:-1}"
 app=io.github.raphvallee.musalytics
 out=maestro-debug
 mkdir -p "$out"
@@ -52,7 +58,21 @@ done
 snapshot launch
 adb -s "$serial" logcat -d >"$out/logcat-launch.txt"
 
-maestro test "$here" --format junit --output maestro-report.xml --debug-output "$out"
+# The flows of this shard, copied next to flows/ so their ../subflows paths
+# still resolve.
+suite="$here"
+if [ "$total" -gt 1 ]; then
+	suite="$here/.shard"
+	rm -rf "$suite" && mkdir -p "$suite"
+	i=0
+	for flow in "$here"/flows/*.yaml; do
+		[ $((i % total + 1)) -eq "$shard" ] && cp "$flow" "$suite/"
+		i=$((i + 1))
+	done
+	echo "shard $shard/$total: $(cd "$suite" && echo *.yaml)"
+fi
+
+maestro test "$suite" --format junit --output maestro-report.xml --debug-output "$out"
 status=$?
 snapshot end
 adb -s "$serial" logcat -d >"$out/logcat-end.txt"

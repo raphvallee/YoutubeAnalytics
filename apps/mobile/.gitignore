@@ -7,3 +7,5 @@ expo-env.d.ts
 # Gradle output of local Expo modules
 modules/*/android/build/
 modules/*/android/.cxx/
+# Per-shard flow copies made by maestro/ci-run.sh on CI
+maestro/.shard/
