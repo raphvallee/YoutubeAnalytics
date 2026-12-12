@@ -16,6 +16,12 @@ import { useBrandFonts } from "@/theme/fonts";
 import { startUpdateChecks, useUpdateStore } from "@/update/store";
 import { UpdateBlocker } from "@/update/UpdateViews";
 
+// A cold start from a widget tap (`musalytics://on-this-day`) builds the
+// initial state from the URL alone: without an anchor the sheet was the only
+// screen, full height and under the status bar. The anchor puts the tabs
+// below any deep-linked sheet or modal (Expo Router 58 `unstable_settings`).
+export const unstable_settings = { anchor: "(tabs)" };
+
 SplashScreen.preventAutoHideAsync();
 // Start the engine and load the committed library while the splash screen is
 // up: creating the worker runtime blocks the JS thread once (it evaluates the
