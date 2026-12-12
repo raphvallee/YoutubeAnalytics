@@ -1,0 +1,193 @@
+name: Mobile native
+
+# Android release build + Maestro flows on an emulator, and the iOS Simulator
+# build. 15 to 25 minutes each, so they stay off the per-commit path: ci.yml
+# already typechecks and tests the JS layer of every mobile PR.
+#
+# They run when:
+#   - a PR changes what `expo prebuild` generates the native projects from
+#     (config, config plugins, local native modules, native dependencies,
+#     assets, patches) or the Maestro flows themselves: these are the changes
+#     a typecheck cannot vet;
+#   - a mobile change lands on main: the post-merge safety net for JS changes
+#     that only the Maestro flows would catch;
+#   - on demand: `gh workflow run mobile-native.yml --ref <branch>`.
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/app.json"
+      - "apps/mobile/app.config.ts"
+      - "apps/mobile/package.json"
+      - "apps/mobile/plugins/**"
+      - "apps/mobile/modules/**"
+      - "apps/mobile/assets/**"
+      - "apps/mobile/maestro/**"
+      # Feature flags that switch native config (app.config.ts imports them).
+      - "apps/mobile/src/constants/features.ts"
+      - "patches/**"
+      - ".github/workflows/mobile-native.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/**"
+      - "patches/**"
+      - "bun.lock"
+      - ".github/workflows/mobile-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-native-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Release build for the Maestro job: it embeds the JS bundle, so the flows
+  # run without Metro.
+  android:
+    name: Android release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      # android/ is generated (Continuous Native Generation) and gitignored.
+      - name: Prebuild Android project
+        run: bunx expo prebuild --platform android --no-install
+
+      # One ABI keeps CI fast. Expo's template signs release with the debug
+      # keystore; the APK is not distributed.
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+
+  # The Maestro flows (apps/mobile/maestro, ports of the Playwright import
+  # specs) on an Android emulator, against the release APK built above.
+  android-e2e:
+    name: Android E2E (Maestro, emulator)
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_VERSION: "2.13.0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download release APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-release-apk
+          path: apk
+
+      # Hardware acceleration for the emulator on the Linux runner.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # Each `script` line runs on its own, so the whole run is one line.
+      - name: Run Maestro flows
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PYTHON: python3
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          disable-animations: true
+          script: bash apps/mobile/maestro/ci-run.sh apk/app-release.apk emulator-5554
+
+      - name: Upload Maestro output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-output
+          path: |
+            maestro-report.xml
+            maestro-debug
+          retention-days: 7
+
+  # Keeps iOS compiling while development happens on Windows (§0.9). No signing,
+  # no Apple account: a Simulator build only. Skipped after a merge to main:
+  # mobile-nightly.yml builds iOS in Release every night anyway, and macOS
+  # minutes cost 10x Linux ones.
+  ios:
+    name: iOS Simulator build
+    if: github.event_name != 'push'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - name: Prebuild iOS project
+        run: bunx expo prebuild --platform ios
+
+      - name: Build for iOS Simulator
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace Musalytics.xcworkspace \
+            -scheme Musalytics \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 200

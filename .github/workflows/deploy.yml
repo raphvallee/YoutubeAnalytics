@@ -7,6 +7,9 @@ on:
       - 'README.md'
       - 'docs/**'
       - 'apps/mobile/**'
+      - 'patches/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/mobile-*.yml'
   workflow_dispatch:
 
 permissions:
@@ -28,17 +31,27 @@ jobs:
         with:
           bun-version: latest
 
+      - name: Cache Bun packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Still gated here because main also takes direct pushes. Only the web
+      # app and its packages: the mobile Jest suite has nothing to do with
+      # what gets published.
       - name: Lint
         run: bun run check
 
       - name: Typecheck
-        run: bun run typecheck
+        run: bun run --filter '@musalytics/web...' typecheck
 
       - name: Test
-        run: bun run test
+        run: bun run --filter '@musalytics/web...' test
 
       - name: Build
         run: bun run build
