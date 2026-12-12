@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { setQuickActions } from "@/navigation/quickActions";
 import { LockScreen } from "@/privacy/LockScreen";
 import { startPrivacyWatch, usePrivacyStore } from "@/privacy/store";
 import { startBackupWatch } from "@/state/backup";
@@ -40,6 +41,7 @@ export default function RootLayout() {
 	// Update gate (§6.10), biometric re-lock and the backup copy all follow
 	// the app between foreground and background.
 	useEffect(() => {
+		setQuickActions();
 		const stops = [
 			startUpdateChecks(),
 			startPrivacyWatch(),
@@ -95,6 +97,16 @@ export default function RootLayout() {
 					/>
 					<Stack.Screen
 						name="origins-notice"
+						options={{
+							presentation: "formSheet",
+							sheetAllowedDetents: "fitToContents",
+							sheetGrabberVisible: true,
+							sheetCornerRadius: 24,
+							contentStyle: { backgroundColor: colors.card },
+						}}
+					/>
+					<Stack.Screen
+						name="on-this-day"
 						options={{
 							presentation: "formSheet",
 							sheetAllowedDetents: "fitToContents",

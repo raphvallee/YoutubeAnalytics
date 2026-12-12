@@ -149,7 +149,7 @@ export const LICENSES: readonly LicenseEntry[] = [
 	},
 	{
 		"name": "@expo/ui",
-		"version": "58.1.1",
+		"version": "58.1.2",
 		"license": "MIT",
 		"url": "https://github.com/expo/expo"
 	},
@@ -328,6 +328,12 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"url": "https://github.com/sinclairzx81/sinclair-typebox"
 	},
 	{
+		"name": "@types/json-schema",
+		"version": "7.0.15",
+		"license": "MIT",
+		"url": "https://github.com/DefinitelyTyped/DefinitelyTyped"
+	},
+	{
 		"name": "@types/react",
 		"version": "19.3.3",
 		"license": "MIT",
@@ -350,6 +356,24 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"version": "0.1.21",
 		"license": "BSD-3-Clause",
 		"url": "https://github.com/gpuweb/types"
+	},
+	{
+		"name": "ajv",
+		"version": "8.20.0",
+		"license": "MIT",
+		"url": "https://github.com/ajv-validator/ajv"
+	},
+	{
+		"name": "ajv-formats",
+		"version": "3.0.1",
+		"license": "MIT",
+		"url": "https://github.com/ajv-validator/ajv-formats"
+	},
+	{
+		"name": "ajv-keywords",
+		"version": "5.1.0",
+		"license": "MIT",
+		"url": "https://github.com/epoberezkin/ajv-keywords"
 	},
 	{
 		"name": "anser",
@@ -670,6 +694,12 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"url": "https://github.com/expo/expo-modules-macros"
 	},
 	{
+		"name": "expo-quick-actions",
+		"version": "6.0.2",
+		"license": "MIT",
+		"url": "https://github.com/evanbacon/expo-quick-actions"
+	},
+	{
 		"name": "expo-router",
 		"version": "58.0.35",
 		"license": "MIT",
@@ -734,6 +764,24 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"version": "58.1.0",
 		"license": "MIT",
 		"url": "https://github.com/expo/expo"
+	},
+	{
+		"name": "expo-widgets",
+		"version": "58.0.33",
+		"license": "MIT",
+		"url": "https://github.com/expo/expo"
+	},
+	{
+		"name": "fast-deep-equal",
+		"version": "3.1.3",
+		"license": "MIT",
+		"url": "https://github.com/epoberezkin/fast-deep-equal"
+	},
+	{
+		"name": "fast-uri",
+		"version": "3.1.7",
+		"license": "BSD-3-Clause",
+		"url": "https://github.com/fastify/fast-uri"
 	},
 	{
 		"name": "fdir",
@@ -812,6 +860,12 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"version": "3.1.0",
 		"license": "MIT",
 		"url": "https://github.com/mathiasbynens/jsesc"
+	},
+	{
+		"name": "json-schema-traverse",
+		"version": "1.0.0",
+		"license": "MIT",
+		"url": "https://github.com/epoberezkin/json-schema-traverse"
 	},
 	{
 		"name": "loose-envify",
@@ -1006,6 +1060,12 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"url": "https://github.com/troygoode/node-require-directory"
 	},
 	{
+		"name": "require-from-string",
+		"version": "2.0.2",
+		"license": "MIT",
+		"url": "https://github.com/floatdrop/require-from-string"
+	},
+	{
 		"name": "sax",
 		"version": "1.6.1",
 		"license": "BlueOak-1.0.0",
@@ -1022,6 +1082,12 @@ export const LICENSES: readonly LicenseEntry[] = [
 		"version": "0.28.0",
 		"license": "MIT",
 		"url": "https://github.com/react/react"
+	},
+	{
+		"name": "schema-utils",
+		"version": "4.8.7",
+		"license": "MIT",
+		"url": "https://github.com/webpack/schema-utils"
 	},
 	{
 		"name": "semver",

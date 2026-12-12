@@ -1,11 +1,16 @@
 import { NativeTabs } from "expo-router/native-tabs";
+import { useQuickActionNavigation } from "@/navigation/quickActions";
 import { colors } from "@/theme";
 
 /**
  * System tab bar (§3.4): Liquid Glass on iOS 26+, Material bottom navigation
- * on Android with the `#262626` pill indicator.
+ * on Android with the `#262626` pill indicator. Also where home-screen quick
+ * actions / app shortcuts are routed (§5.1, §5.2).
  */
 export default function TabsLayout() {
+	// Inside the tabs, not the root layout: a quick action navigates, and the
+	// navigator has to exist first.
+	useQuickActionNavigation();
 	return (
 		<NativeTabs
 			backgroundColor={colors.card}

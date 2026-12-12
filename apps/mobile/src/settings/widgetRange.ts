@@ -2,7 +2,7 @@
  * Data range for the widgets (Settings › Widgets, docs/MOBILE.md §6.8):
  * "all" or one dataset year. Widgets avoid "this week" content because a
  * static export goes stale, so the choices are all-time and whole years.
- * Stored here in M8; the widget timelines read it in M10.
+ * Stored here in M8; `src/widgets/refresh.ts` reads it (M10).
  */
 
 export const WIDGET_RANGE_KEY = "widget-range";

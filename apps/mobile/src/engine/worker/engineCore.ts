@@ -26,6 +26,7 @@ import {
 	topTracks,
 	trackErasSeries,
 } from "@musalytics/core/analytics/queries";
+import { buildWidgetPayloads } from "@musalytics/core/analytics/widgets";
 import { decodePack, encodePack } from "@musalytics/core/codec/datasetPack";
 import {
 	encodeLibraryFile,
@@ -140,6 +141,11 @@ export type EngineCall =
 			createdAt: number;
 			app: { platform: LibraryPlatform; version: string };
 	  }
+	/**
+	 * Home-screen widget props (§6.8): a 14-day "on this day" timeline, the
+	 * top artists of `year` (null = all time) and the calendar grid.
+	 */
+	| { op: "widgetPayloads"; now: number; year: number | null }
 	/** Dev: timing splits of the music dashboard's parts on this runtime. */
 	| { op: "profile"; range: { from: number; to: number } };
 
@@ -425,6 +431,14 @@ export function engineCall(call: EngineCall): unknown {
 		}
 		case "profile":
 			return profileMusic(state.records, call.range);
+		case "widgetPayloads": {
+			const t0 = now();
+			const payloads = buildWidgetPayloads(state.records, {
+				now: call.now,
+				year: call.year,
+			});
+			return { payloads, ms: now() - t0 };
+		}
 		case "libraryEncode": {
 			const t0 = now();
 			const bytes = encodeLibraryFile({

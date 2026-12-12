@@ -1,11 +1,14 @@
 /**
  * Dynamic layer over `app.json`: what depends on the feature flags in
  * `src/constants/features.ts` (so a flag flips native config and the JS code
- * path together), plus the local backup-rules plugin.
+ * path together), plus the local plugins (backup rules, the hourly "On this
+ * day" widget update, the app shortcut icons).
  */
 
 import type { ConfigContext, ExpoConfig } from "expo/config";
 import { withBackupRules } from "./plugins/withBackupRules.ts";
+import { withShortcutIcons } from "./plugins/withShortcutIcons.ts";
+import { withWidgetUpdatePeriod } from "./plugins/withWidgetUpdatePeriod.ts";
 import { SHARE_TARGET_ENABLED } from "./src/constants/features.ts";
 
 /** What the share target accepts: Takeout history, playlists and zips. */
@@ -35,5 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 			},
 		]);
 	}
-	return withBackupRules({ ...config, plugins } as ExpoConfig);
+	return withWidgetUpdatePeriod(
+		withShortcutIcons(withBackupRules({ ...config, plugins } as ExpoConfig)),
+	);
 };

@@ -48,6 +48,7 @@ import {
 } from "@/theme";
 import { statusLine } from "@/update/gate";
 import { INSTALLED_VERSION, useUpdateStore } from "@/update/store";
+import { refreshWidgets } from "@/widgets/refresh";
 
 /**
  * Pick a library file and stage it on the Library tab, where the usual
@@ -141,9 +142,11 @@ function WidgetRangeRow() {
 	}, []);
 	const choose = (next: WidgetRange) => {
 		setRange(next);
-		void getPrefs().then((p) =>
-			p.set(WIDGET_RANGE_KEY, next === "all" ? null : next),
-		);
+		// The prefs map updates at once, so the refresh reads the new range.
+		void getPrefs().then((p) => {
+			p.set(WIDGET_RANGE_KEY, next === "all" ? null : next);
+			void refreshWidgets();
+		});
 	};
 	const years = meta ? datasetYears(meta.minTs, meta.maxTs) : [];
 	return (

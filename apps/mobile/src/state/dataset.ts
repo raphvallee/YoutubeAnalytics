@@ -29,6 +29,7 @@ import { clearLikes, readLikes, replaceLikes } from "@/storage/likes";
 import { newerOrigins, readOrigins } from "@/storage/origins";
 import { STREAMS } from "@/storage/packFiles";
 import { nativePackFiles } from "@/storage/packFilesNative";
+import { refreshWidgets } from "@/widgets/refresh";
 
 export type DatasetStatus = "idle" | "loading" | "empty" | "ready" | "error";
 
@@ -139,6 +140,9 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 					recovery: validated.plan.kind,
 				},
 			});
+			// Widgets follow the library, and a launch rolls the 14-day
+			// "on this day" window forward (§6.8).
+			void refreshWidgets();
 		} catch (err) {
 			stop();
 			set({
@@ -190,6 +194,7 @@ export const useDatasetStore = create<DatasetState>((set, get) => ({
 			packGeneration: generation,
 			...(likes === null ? {} : { likesCount: likes.length }),
 		});
+		void refreshWidgets();
 		return changed.length;
 	},
 

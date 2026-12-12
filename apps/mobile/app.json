@@ -122,7 +122,62 @@
 					"savePhotosPermission": "Allow $(PRODUCT_NAME) to save chart images to your photos.",
 					"granularPermissions": ["photo"]
 				}
-			]
+			],
+			[
+				"expo-widgets",
+				{
+					"enableAndroid": true,
+					"widgets": [
+						{
+							"name": "OnThisDay",
+							"displayName": "On this day",
+							"description": "What you played on this day in earlier years",
+							"ios": {
+								"supportedFamilies": [
+									"systemSmall",
+									"systemMedium",
+									"accessoryRectangular"
+								]
+							},
+							"android": {
+								"minWidth": 180,
+								"minHeight": 110,
+								"targetCellWidth": 4,
+								"targetCellHeight": 2
+							}
+						},
+						{
+							"name": "TopArtists",
+							"displayName": "Top artists",
+							"description": "Your top artists, all time or one year",
+							"ios": {
+								"supportedFamilies": ["systemMedium", "systemLarge"]
+							},
+							"android": {
+								"minWidth": 250,
+								"minHeight": 110,
+								"targetCellWidth": 4,
+								"targetCellHeight": 2
+							}
+						},
+						{
+							"name": "ListeningCalendar",
+							"displayName": "Listening calendar",
+							"description": "The last full months of your export as a heat grid",
+							"ios": {
+								"supportedFamilies": ["systemLarge"]
+							},
+							"android": {
+								"minWidth": 250,
+								"minHeight": 180,
+								"targetCellWidth": 4,
+								"targetCellHeight": 3
+							}
+						}
+					]
+				}
+			],
+			"expo-quick-actions"
 		],
 		"experiments": {
 			"typedRoutes": true,
