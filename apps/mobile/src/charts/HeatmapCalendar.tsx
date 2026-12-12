@@ -181,9 +181,13 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 					testID={testID ? `${testID}-scroll` : undefined}
 				>
 					<View style={{ width: layout.width, height: CALENDAR_HEIGHT }}>
-						{chunks.map((chunk) => (
+						{chunks.map((chunk, index) => (
 							<Pressable
-								key={chunk.blocks[0]?.month.key}
+								// By position, not by first month: a new range then reuses
+								// the native canvases instead of creating new GPU surfaces,
+								// which cost hundreds of ms each on the emulator (§13).
+								// biome-ignore lint/suspicious/noArrayIndexKey: canvas reuse
+								key={index}
 								onPress={onPress(chunk)}
 								style={[styles.chunk, { left: chunk.x, width: chunk.width }]}
 							>

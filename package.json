@@ -23,5 +23,8 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.12"
+	},
+	"patchedDependencies": {
+		"react-native-skia@2.15.7": "patches/react-native-skia@2.15.7.patch"
 	}
 }

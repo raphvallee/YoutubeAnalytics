@@ -1,0 +1,138 @@
+diff --git a/node_modules/react-native-skia/.bun-tag-57f7fe74e77dd27b b/.bun-tag-57f7fe74e77dd27b
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/node_modules/react-native-skia/.bun-tag-a7f4b05c2ff1f41 b/.bun-tag-a7f4b05c2ff1f41
+new file mode 100644
+index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+diff --git a/android/src/main/java/com/reactnative/skia/SkiaBaseView.java b/android/src/main/java/com/reactnative/skia/SkiaBaseView.java
+index 1f892071b03a8f519ac523d7bb8e1b3d09e0d44e..c4b4a82a3bc2d1a44875082a7767d9c08259cb5f 100644
+--- a/android/src/main/java/com/reactnative/skia/SkiaBaseView.java
++++ b/android/src/main/java/com/reactnative/skia/SkiaBaseView.java
+@@ -101,6 +101,7 @@ public abstract class SkiaBaseView extends ReactViewGroup implements SkiaViewAPI
+                 || zOrderOnTop != mAppliedZOrderOnTop
+                 || highBitDepth != mAppliedHighBitDepth) {
+             if (mView != null) {
++                releaseTextureView();
+                 removeView(mView);
+             }
+             mAppliedKind = kind;
+@@ -124,9 +125,18 @@ public abstract class SkiaBaseView extends ReactViewGroup implements SkiaViewAPI
+     }
+ 
+     void dropInstance() {
++        releaseTextureView();
+         unregisterView();
+     }
+ 
++    // A SkiaTextureView keeps its surface while it is only detached; tell it
++    // when it is going away for good (musalytics patch).
++    private void releaseTextureView() {
++        if (mView instanceof SkiaTextureView) {
++            ((SkiaTextureView) mView).release();
++        }
++    }
++
+     @Override
+     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+         super.onLayout(changed, left, top, right, bottom);
+diff --git a/android/src/main/java/com/reactnative/skia/SkiaTextureView.java b/android/src/main/java/com/reactnative/skia/SkiaTextureView.java
+index c0c5047bd4de1a12692ec5eb1b66e9b1456aa614..30c34eb7742390f9aa38fb98c2fb33f15854174f 100644
+--- a/android/src/main/java/com/reactnative/skia/SkiaTextureView.java
++++ b/android/src/main/java/com/reactnative/skia/SkiaTextureView.java
+@@ -16,6 +16,19 @@ public class SkiaTextureView extends TextureView implements TextureView.SurfaceT
+     SkiaViewAPI mApi;
+     boolean mDebug;
+ 
++    // Kept across a detach from the window (musalytics patch). Tab and stack
++    // containers (react-native-screens) detach the views of every inactive
++    // screen, and a TextureView releases its SurfaceTexture on detach, so each
++    // return to a screen created a new native window, allocated new buffers and
++    // redrew every canvas synchronously on the UI thread. Keeping the
++    // SurfaceTexture (with the native window and EGL surface drawing into it)
++    // while the view is only detached, and handing it back on attach, makes a
++    // return free: the layer latches the buffer it already holds.
++    private SurfaceTexture mRetainedSurface;
++    private int mSurfaceWidth;
++    private int mSurfaceHeight;
++    private boolean mReleased = false;
++
+     public SkiaTextureView(Context context, SkiaViewAPI api, boolean debug, boolean opaque) {
+         super(context);
+         mApi = api;
+@@ -31,6 +44,45 @@ public class SkiaTextureView extends TextureView implements TextureView.SurfaceT
+         super.onLayout(changed, left, top, right, bottom);
+     }
+ 
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        SurfaceTexture retained = mRetainedSurface;
++        mRetainedSurface = null;
++        if (retained == null || mReleased) {
++            return;
++        }
++        if (retained.isReleased()) {
++            mApi.onSurfaceDestroyed();
++            return;
++        }
++        // No onSurfaceTextureAvailable follows: the native side still holds
++        // the window over this SurfaceTexture.
++        setSurfaceTexture(retained);
++        // A resize while detached reached neither TextureView nor us.
++        int width = getWidth();
++        int height = getHeight();
++        if (width > 0 && height > 0
++                && (width != mSurfaceWidth || height != mSurfaceHeight)) {
++            retained.setDefaultBufferSize(width, height);
++            mSurfaceWidth = width;
++            mSurfaceHeight = height;
++            mApi.onSurfaceTextureChanged(retained, width, height);
++        }
++    }
++
++    // The view is going away for good (dropped by React Native, or replaced by
++    // another backing view): give the retained surface back.
++    void release() {
++        mReleased = true;
++        SurfaceTexture retained = mRetainedSurface;
++        mRetainedSurface = null;
++        if (retained != null) {
++            mApi.onSurfaceDestroyed();
++            retained.release();
++        }
++    }
++
+     @Override
+     protected void onWindowVisibilityChanged(int visibility) {
+         super.onWindowVisibilityChanged(visibility);
+@@ -51,19 +103,28 @@ public class SkiaTextureView extends TextureView implements TextureView.SurfaceT
+     @Override
+     public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surfaceTexture, int width, int height) {
+         Log.i(tag, "onSurfaceTextureAvailable:  " + width + "x" + height);
++        mSurfaceWidth = width;
++        mSurfaceHeight = height;
+         mApi.onSurfaceTextureCreated(surfaceTexture, width, height);
+     }
+ 
+     @Override
+     public void onSurfaceTextureSizeChanged(@NonNull SurfaceTexture surfaceTexture, int width, int height) {
+         Log.i(tag, "onSurfaceTextureSizeChanged:  " + width + "x" + height);
++        mSurfaceWidth = width;
++        mSurfaceHeight = height;
+         mApi.onSurfaceTextureChanged(surfaceTexture, width, height);
+     }
+ 
+     @Override
+     public boolean onSurfaceTextureDestroyed(@NonNull SurfaceTexture surfaceTexture) {
+-        mApi.onSurfaceDestroyed();
+-        return true;
++        if (mReleased) {
++            mApi.onSurfaceDestroyed();
++            return true;
++        }
++        // Detached, not dropped: keep everything for onAttachedToWindow.
++        mRetainedSurface = surfaceTexture;
++        return false;
+     }
+ 
+     private long _prevTimestamp = 0;

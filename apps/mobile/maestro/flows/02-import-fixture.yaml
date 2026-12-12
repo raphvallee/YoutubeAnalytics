@@ -24,8 +24,9 @@ name: Import the fixture, then visit every tab
     id: "music-screen"
 - tapOn: "Videos"
 - tapOn: "Map"
-# A tab switch can stall the JS thread on the emulator (Skia surfaces are
-# rebuilt), and the next tab tap can be lost: tap again until it lands.
+# The first visit of a tab can stall the UI thread on the emulator (its Skia
+# surfaces are created), and the next tab tap can be lost: tap again until it
+# lands.
 - waitForAnimationToEnd
 - tapOn: "Library"
 - runFlow:
