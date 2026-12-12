@@ -11,6 +11,7 @@ import {
 	WorldMap,
 } from "@/components/charts/WorldMap";
 import { LoadingDataset } from "@/components/LoadingDataset";
+import { EnableOriginsLookup, OriginsNotice } from "@/components/OriginsNotice";
 import {
 	SKELETON_ROW_WIDTHS,
 	SkeletonBar,
@@ -33,6 +34,7 @@ export default function MapWorldView() {
 	const reloadCache = useOriginsStore((s) => s.reload);
 	const running = useOriginsStore((s) => s.running);
 	const progress = useOriginsStore((s) => s.progress);
+	const enabled = useOriginsStore((s) => s.enabled);
 	const [mode, setMode] = useState<MapMode>("dots");
 
 	useEffect(() => {
@@ -139,6 +141,16 @@ export default function MapWorldView() {
 			</div>
 		);
 	}
+	// While the lookup is off, the map, the origins list and the placed counter
+	// all give way to one "Enable artist origin lookup" state (MOBILE.md §2.6).
+	if (!enabled) {
+		return (
+			<div className="space-y-6">
+				<h1 className="text-lg font-semibold">World map</h1>
+				<EnableOriginsLookup />
+			</div>
+		);
+	}
 	// The map's own SVG is cheap, but the ranking behind it is a full pass. The
 	// page renders its real structure meanwhile; the map stays on screen bare
 	// with a shimmer (see WorldMap) and the ranking-derived text and table
@@ -154,6 +166,7 @@ export default function MapWorldView() {
 					Ranking your artists…
 				</div>
 			)}
+			<OriginsNotice />
 			<div className="flex flex-wrap items-baseline justify-between gap-2">
 				<h1 className="text-lg font-semibold">World map</h1>
 				<p className="text-sm text-muted-foreground" aria-live="polite">
@@ -313,8 +326,8 @@ function OriginTable({
 		return (
 			<div className="grid h-full place-items-center">
 				<p className="text-sm text-muted-foreground">
-					No origins resolved yet - enable lookups on the Import page or wait
-					for the run to finish.
+					No origins resolved yet - wait for the lookup to place your first
+					artists.
 				</p>
 			</div>
 		);

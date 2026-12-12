@@ -26,6 +26,8 @@ import {
 import { useDatasetStore } from "@/state/dataset";
 
 const OPTIN_KEY = "origin-lookup-optin";
+/** Same key as the mobile app: "1" once the one-time notice was dismissed. */
+const NOTICE_KEY = "origin-notice-seen";
 
 /**
  * User-toggled permission for the Phase 7 network lookups (MusicBrainz
@@ -39,7 +41,21 @@ export function setOriginLookupOn(on: boolean): void {
 	webPrefs.set(OPTIN_KEY, on ? null : "0");
 }
 
+function readPref(read: () => boolean, fallback: boolean): boolean {
+	try {
+		return read();
+	} catch {
+		return fallback;
+	}
+}
+
 interface OriginsState {
+	/** The lookup switch (docs/MOBILE.md §2.6): on unless turned off. */
+	enabled: boolean;
+	/** Whether the one-time notice dialog was dismissed in this browser. */
+	noticeSeen: boolean;
+	setEnabled: (on: boolean) => void;
+	markNoticeSeen: () => void;
 	cache: ArtistOrigin[];
 	running: boolean;
 	progress: { done: number; total: number };
@@ -54,6 +70,27 @@ interface OriginsState {
 let activeController: AbortController | null = null;
 
 export const useOriginsStore = create<OriginsState>((set, get) => ({
+	enabled: readPref(isOriginLookupOn, true),
+	noticeSeen: readPref(() => webPrefs.get(NOTICE_KEY) === "1", false),
+	setEnabled: (on) => {
+		try {
+			setOriginLookupOn(on);
+		} catch {
+			// storage disabled - the switch holds for this session only
+		}
+		set({ enabled: on });
+		// Off stops every request right away; on resumes where the cache ends.
+		if (on) get().start();
+		else activeController?.abort();
+	},
+	markNoticeSeen: () => {
+		try {
+			webPrefs.set(NOTICE_KEY, "1");
+		} catch {
+			// storage disabled - the notice may show again next session
+		}
+		set({ noticeSeen: true });
+	},
 	cache: [],
 	running: false,
 	progress: { done: 0, total: 0 },
@@ -63,13 +100,13 @@ export const useOriginsStore = create<OriginsState>((set, get) => ({
 	},
 	start: () => {
 		if (get().running) return;
-		if (!isOriginLookupOn()) return;
+		if (!get().enabled) return;
 		// Hydrate the cache from Dexie before computing targets: a
 		// just-opened app may start the run before reload() resolves, and
 		// stale-empty targets would re-query already-cached artists.
 		void (async () => {
 			const cache = await allArtistOrigins();
-			if (get().running) return;
+			if (get().running || !get().enabled) return;
 			set({ cache });
 			// Records are read after the await, not before: an import may
 			// land during the Dexie read and change the lifetime plays these

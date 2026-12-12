@@ -1,12 +1,11 @@
 import { formatDateTime } from "@musalytics/core/lib/format";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { EnableOriginsLookup } from "@/components/OriginsNotice";
 import { Button } from "@/components/ui/button";
 import { useDatasetStore } from "@/state/dataset";
 import {
 	clearOriginsCache,
-	isOriginLookupOn,
 	ORIGIN_TTL_MONTHS,
-	setOriginLookupOn,
 	useOriginsStore,
 } from "@/state/origins";
 
@@ -31,7 +30,8 @@ export function OriginLookupCard() {
 	const status = useDatasetStore((s) => s.status);
 	const reloadData = useDatasetStore((s) => s.reload);
 
-	const [on, setOn] = useState(isOriginLookupOn);
+	const on = useOriginsStore((s) => s.enabled);
+	const setEnabled = useOriginsStore((s) => s.setEnabled);
 
 	useEffect(() => {
 		reloadCache();
@@ -48,23 +48,21 @@ export function OriginLookupCard() {
 	const latest = cache.reduce((max, c) => Math.max(max, c.resolvedAt), 0);
 
 	return (
-		<div className="rounded-lg border p-4">
+		<div id="artist-origins" className="rounded-lg border p-4">
 			<h2 className="mb-2 font-medium">Artist origins (world map)</h2>
 			<p className="mb-3 text-sm text-muted-foreground">
 				Look up where your artists are <em>from</em> - birth / foundation place,
 				city first, else state, else country - via musicbrainz.org and
 				geocoding-api.open-meteo.com, one request per second. Runs automatically
-				when the World Map page is open while enabled; every result is cached in
-				this browser (also survives "Clear data" above).
+				in the background while enabled; only artist names and place names are
+				sent. Every result is cached in this browser (also survives "Clear data"
+				above).
 			</p>
 			<label className="flex cursor-pointer items-center gap-2 text-sm">
 				<input
 					type="checkbox"
 					checked={on}
-					onChange={(e) => {
-						setOn(e.target.checked);
-						setOriginLookupOn(e.target.checked);
-					}}
+					onChange={(e) => setEnabled(e.target.checked)}
 				/>
 				Resolve artist origins automatically
 			</label>
@@ -83,10 +81,14 @@ export function OriginLookupCard() {
 					</Button>
 				)}
 				<span className="text-sm text-muted-foreground" aria-live="polite">
-					{running
-						? `${progress.done}/${progress.total} artists…`
-						: `${placed.toLocaleString()} of ${cache.length.toLocaleString()} artist${cache.length === 1 ? "" : "s"} placed${cache.length > 0 ? " · rest not found" : ""}.`}
-					{!running && latest > 0 && (
+					{!on ? (
+						<EnableOriginsLookup compact />
+					) : running ? (
+						`${progress.done}/${progress.total} artists…`
+					) : (
+						`${placed.toLocaleString()} of ${cache.length.toLocaleString()} artist${cache.length === 1 ? "" : "s"} placed${cache.length > 0 ? " · rest not found" : ""}.`
+					)}
+					{on && !running && latest > 0 && (
 						<span className="text-xs text-muted-foreground">
 							Last updated {formatDateTime(latest)} · refreshed automatically
 							after {ORIGIN_TTL_MONTHS} months
