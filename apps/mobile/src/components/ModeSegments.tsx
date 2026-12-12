@@ -10,6 +10,8 @@ import {
 	SingleChoiceSegmentedButtonRow,
 	Text,
 } from "@expo/ui/jetpack-compose";
+import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
+import { StyleSheet } from "react-native";
 import { colors } from "@/theme";
 
 export interface ModeSegmentsProps<T extends string> {
@@ -17,16 +19,25 @@ export interface ModeSegmentsProps<T extends string> {
 	options: { value: T; label: string }[];
 	onChange: (value: T) => void;
 	accessibilityLabel: string;
+	/** Stretch to the row's width (segments share it equally). */
+	fill?: boolean;
 }
 
 export function ModeSegments<T extends string>({
 	value,
 	options,
 	onChange,
+	fill = false,
 }: ModeSegmentsProps<T>) {
 	return (
-		<Host matchContents colorScheme="dark">
-			<SingleChoiceSegmentedButtonRow>
+		<Host
+			matchContents={fill ? { vertical: true } : true}
+			style={fill ? styles.fill : undefined}
+			colorScheme="dark"
+		>
+			<SingleChoiceSegmentedButtonRow
+				modifiers={fill ? [fillMaxWidth()] : undefined}
+			>
 				{options.map((o) => (
 					<SegmentedButton
 						key={o.value}
@@ -50,3 +61,5 @@ export function ModeSegments<T extends string>({
 		</Host>
 	);
 }
+
+const styles = StyleSheet.create({ fill: { alignSelf: "stretch" } });

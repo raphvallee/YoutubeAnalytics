@@ -16,7 +16,9 @@ import { exampleBytes } from "@/import/example";
 import { useIncomingFiles } from "@/import/incoming";
 import type { PickedFile } from "@/import/sources";
 import { pickedFromUri, useImportStore } from "@/import/useImport";
+import { placedLine } from "@/map/points";
 import { useDatasetStore } from "@/state/dataset";
+import { useOriginsStore } from "@/state/origins";
 import { colors, radius, space } from "@/theme";
 
 const ZIP_TYPES = [
@@ -50,6 +52,42 @@ async function pick(type: string | string[], multiple: boolean) {
 
 function formatDay(ts: number): string {
 	return ts ? new Date(ts).toLocaleDateString() : "-";
+}
+
+/**
+ * The "placed" counter (§2.6): it depends on the lookup, so while the lookup
+ * is off the row says so and enables it on tap.
+ */
+function OriginsRow() {
+	const router = useRouter();
+	const enabled = useOriginsStore((s) => s.enabled);
+	const cache = useOriginsStore((s) => s.cache);
+	useEffect(() => {
+		void useOriginsStore.getState().init();
+	}, []);
+	if (!enabled) {
+		return (
+			<ListRow
+				title="Artist origins"
+				subtitle="Lookup is off. Tap to enable artist origin lookup"
+				onPress={() => {
+					useOriginsStore.getState().setEnabled(true);
+					router.navigate("/map");
+				}}
+				testID="library-origins"
+				last
+			/>
+		);
+	}
+	return (
+		<ListRow
+			title="Artist origins"
+			subtitle={placedLine(cache)}
+			onPress={() => router.navigate("/map")}
+			testID="library-origins"
+			last
+		/>
+	);
 }
 
 export default function LibraryScreen() {
@@ -223,7 +261,7 @@ export default function LibraryScreen() {
 					title="Snapshots"
 					subtitle="One is saved before every replace"
 				/>
-				<ListRow title="Artist origins" subtitle="0 placed" last />
+				<OriginsRow />
 			</Card>
 		</Screen>
 	);

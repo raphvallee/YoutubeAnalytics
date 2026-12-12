@@ -3,9 +3,27 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { Screen } from "@/components/Screen";
+import { Skeleton } from "@/components/Skeleton";
+import { MapDashboard } from "@/map/MapDashboard";
+import { useLibraryStatus } from "@/state/library";
 
 export default function MapScreen() {
+	const status = useLibraryStatus();
 	const router = useRouter();
+
+	if (status === "loading") {
+		return (
+			<Screen>
+				<Skeleton height={16} width="45%" />
+				<Skeleton height={36} />
+				<Skeleton height={220} />
+				<Skeleton height={320} />
+			</Screen>
+		);
+	}
+
+	if (status === "ready") return <MapDashboard />;
+
 	return (
 		<Screen testID="map-screen">
 			<EmptyState

@@ -1,11 +1,21 @@
-import { formatDuration } from "@musalytics/core/lib/format";
+import { formatDateTime, formatDuration } from "@musalytics/core/lib/format";
+import { ORIGIN_TTL_MONTHS } from "@musalytics/core/origins/origins";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
-import { type ReactNode, useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { type ReactNode, useEffect, useState } from "react";
+import {
+	Alert,
+	Platform,
+	ScrollView,
+	StyleSheet,
+	Switch,
+	View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
+import { formatCount } from "@/music/format";
+import { useOriginsStore } from "@/state/origins";
 import { colors, maxContentWidth, palette, radius, space } from "@/theme";
 
 function Group({
@@ -53,13 +63,21 @@ function BrandSwitch({
 }
 
 /**
- * Settings sheet (§6.6). The switches are local state for now: preferences
- * move into the SQLite `settings` table in M3 and get wired in M8.
+ * Settings sheet (§6.6). Artist origins is wired (M7: switch persisted in
+ * Prefs, status, run / stop, clear cache); the other groups are wired in M8.
  */
 export default function SettingsScreen() {
 	const insets = useSafeAreaInsets();
 	const router = useRouter();
-	const [originLookup, setOriginLookup] = useState(true);
+	const origins = useOriginsStore();
+	useEffect(() => {
+		void useOriginsStore.getState().init();
+	}, []);
+	const placed = origins.cache.filter((c) => c.precision !== "miss").length;
+	const latest = origins.cache.reduce((m, c) => Math.max(m, c.resolvedAt), 0);
+	const originStatus = origins.running
+		? `${formatCount(origins.progress.done)} of ${formatCount(origins.progress.total)}, running${Platform.OS === "android" ? " in the background" : ""}`
+		: `${formatCount(placed)} of ${formatCount(origins.cache.length)} artists placed${origins.error ? ` · stopped: ${origins.error}` : ""}${__DEV__ ? ` · ${origins.requests} requests this run` : ""}`;
 	const [checkUpdates, setCheckUpdates] = useState(true);
 	const version = Constants.expoConfig?.version ?? "dev";
 
@@ -78,17 +96,67 @@ export default function SettingsScreen() {
 				</AppText>
 				<Group
 					title="Artist origins"
-					footer="Sends artist names to MusicBrainz and place names to Open-Meteo. Nothing else leaves the phone."
+					footer={`On by default, the map needs it. Looks up where artists are from via musicbrainz.org and geocoding-api.open-meteo.com, one request per second. Only artist and place names are sent. Results are refreshed after ${ORIGIN_TTL_MONTHS} months.`}
 				>
 					<ListRow
-						title="Look up artist origins"
+						title="Resolve artist origins automatically"
 						trailing={
 							<BrandSwitch
-								label="Look up artist origins"
-								value={originLookup}
-								onValueChange={setOriginLookup}
+								label="Resolve artist origins automatically"
+								value={origins.enabled}
+								onValueChange={(on) => {
+									origins.setEnabled(on);
+									if (on) void origins.start();
+								}}
 							/>
 						}
+					/>
+					{origins.enabled ? (
+						<>
+							<ListRow
+								title="Status"
+								subtitle={originStatus}
+								testID="origins-status"
+							/>
+							<ListRow
+								title={origins.running ? "Stop lookup" : "Run now"}
+								subtitle={
+									origins.running
+										? "Artists already placed stay on the map"
+										: "Look up artists that are not cached yet"
+								}
+								onPress={() =>
+									origins.running ? origins.cancel() : void origins.start()
+								}
+								testID="origins-run"
+							/>
+						</>
+					) : null}
+					<ListRow
+						title="Clear cache"
+						subtitle={
+							latest > 0
+								? `Last updated ${formatDateTime(latest)}`
+								: "Nothing cached yet"
+						}
+						onPress={
+							origins.cache.length > 0
+								? () =>
+										Alert.alert(
+											"Clear the origin cache?",
+											`${formatCount(origins.cache.length)} looked-up artists are removed from this phone. The map fills again on the next lookup.`,
+											[
+												{ text: "Cancel", style: "cancel" },
+												{
+													text: "Clear",
+													style: "destructive",
+													onPress: () => void origins.clearCache(),
+												},
+											],
+										)
+								: undefined
+						}
+						testID="origins-clear"
 						last
 					/>
 				</Group>

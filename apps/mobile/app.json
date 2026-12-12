@@ -30,7 +30,10 @@
 						]
 					}
 				],
-				"LSSupportsOpeningDocumentsInPlace": false
+				"LSSupportsOpeningDocumentsInPlace": false,
+				"BGTaskSchedulerPermittedIdentifiers": [
+					"io.github.raphvallee.musalytics.origins.lookup"
+				]
 			}
 		},
 		"android": {

@@ -1,0 +1,11 @@
+{
+	"platforms": ["apple", "android"],
+	"apple": {
+		"modules": ["OriginLookupModule"]
+	},
+	"android": {
+		"modules": [
+			"io.github.raphvallee.musalytics.originlookup.OriginLookupModule"
+		]
+	}
+}

@@ -18,6 +18,7 @@ import { bucketKey } from "@musalytics/core/analytics/buckets";
 import { answerAnalytics } from "@musalytics/core/analytics/dispatch";
 import type { AnalyticsRequest } from "@musalytics/core/analytics/protocol";
 import {
+	artistPlayTotals,
 	availableYears,
 	macroSeries,
 	musicSummary,
@@ -44,6 +45,10 @@ import type {
 	LikedTrack,
 	StreamRecord,
 } from "@musalytics/core/model/types";
+import {
+	type OriginTarget,
+	rankOriginTargets,
+} from "@musalytics/core/origins/origins";
 import { encodeUtf8 } from "@musalytics/core/text/utf8";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -110,8 +115,20 @@ export type EngineCall =
 			now: number;
 	  }
 	| { op: "importAbort" }
+	/**
+	 * Artists the origin lookup still has to query, ranked by lifetime plays
+	 * (§2.6): the RN runtime never holds rows, so the ranking happens here.
+	 * `fresh` = artistKeys whose cached origin is still inside the TTL.
+	 */
+	| { op: "originTargets"; fresh: string[] }
 	/** Dev: timing splits of the music dashboard's parts on this runtime. */
 	| { op: "profile"; range: { from: number; to: number } };
+
+export interface OriginTargetsAnswer {
+	/** Dataset generation the ranking ran against. */
+	generation: number;
+	targets: OriginTarget[];
+}
 
 export interface QueryAnswer {
 	/** Generation the answer was computed against, echoed to the client. */
@@ -317,6 +334,14 @@ export function engineCall(call: EngineCall): unknown {
 		}
 		case "query":
 			return query(call.request, call.generation);
+		case "originTargets":
+			return {
+				generation: state.generation,
+				targets: rankOriginTargets(
+					artistPlayTotals(state.records),
+					new Set(call.fresh),
+				),
+			} satisfies OriginTargetsAnswer;
 		case "loadSnapshot": {
 			state.snapshot = {
 				id: call.id,

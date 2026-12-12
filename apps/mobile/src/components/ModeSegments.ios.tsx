@@ -10,15 +10,22 @@ export function ModeSegments<T extends string>({
 	value,
 	options,
 	onChange,
+	fill = false,
 }: ModeSegmentsProps<T>) {
 	return (
-		<Host matchContents colorScheme="dark">
+		<Host
+			matchContents={fill ? { vertical: true } : true}
+			style={fill ? { alignSelf: "stretch" } : undefined}
+			colorScheme="dark"
+		>
 			<Picker
 				selection={value}
 				onSelectionChange={(v) => onChange(v as T)}
 				modifiers={[
 					pickerStyle("segmented"),
-					frame({ width: 72 * options.length }),
+					fill
+						? frame({ maxWidth: Number.POSITIVE_INFINITY })
+						: frame({ width: 72 * options.length }),
 				]}
 			>
 				{options.map((o) => (

@@ -5,14 +5,20 @@ import { useEffect } from "react";
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useDatasetStore } from "@/state/dataset";
+import { resumePendingLookup } from "@/state/origins";
 import { colors, navigationTheme } from "@/theme";
 import { useBrandFonts } from "@/theme/fonts";
 
 SplashScreen.preventAutoHideAsync();
 // Start the engine and load the committed library while the splash screen is
 // up: creating the worker runtime blocks the JS thread once (it evaluates the
-// engine bundle), and nobody is looking yet.
-void useDatasetStore.getState().load();
+// engine bundle), and nobody is looking yet. A lookup run the OS cut short
+// (process killed, background time expired) resumes once the library is in.
+void useDatasetStore
+	.getState()
+	.load()
+	.then(() => resumePendingLookup())
+	.catch(() => {});
 
 export default function RootLayout() {
 	const [fontsLoaded, fontError] = useBrandFonts();
@@ -40,6 +46,16 @@ export default function RootLayout() {
 						options={{
 							presentation: "formSheet",
 							sheetAllowedDetents: [0.7, 1],
+							sheetGrabberVisible: true,
+							sheetCornerRadius: 24,
+							contentStyle: { backgroundColor: colors.card },
+						}}
+					/>
+					<Stack.Screen
+						name="origins-notice"
+						options={{
+							presentation: "formSheet",
+							sheetAllowedDetents: "fitToContents",
 							sheetGrabberVisible: true,
 							sheetCornerRadius: 24,
 							contentStyle: { backgroundColor: colors.card },
