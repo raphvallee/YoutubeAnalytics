@@ -17,7 +17,7 @@ Status: Approved plan (all decisions locked via stakeholder Q&A)
 | Hosting | **GitHub Pages via GitHub Actions** | Static build, `base: '/<repo>/'` |
 | Likes data | **Optional playlist file upload** | `watch-history.json` contains zero like data (verified). "Liked music" lives in playlist export - user uploads it separately |
 | Album analytics | **Title-parsing + local grouping only** | No album metadata exists anywhere in Takeout; external enrichment rejected for privacy. See §2.5 |
-| External API calls | **None, ever** *(one user-approved exception: Phase 7 artist-origin lookup - MusicBrainz artist search + Open-Meteo geocoding - on by default per explicit user decision, auto-starts on map open, toggleable; every response cached locally)* | 100% local-first by default; the only network feature is the explicitly toggled enrichment |
+| External API calls | **None, ever** *(two user-approved exceptions, each on by default with its own switch: (1) Phase 7 artist-origin lookup - MusicBrainz artist search + Open-Meteo geocoding - on web and mobile, auto-starts on map open, every response cached locally; (2) mobile only, the update check - one GET of the static `version.json` on this website at most once per 24h, no identifiers or user data sent (docs/MOBILE.md §2.6, §6.10))* | 100% local-first by default; the only network features are the two switchable ones above, amended for mobile in MOBILE.md M8 |
 
 **Ground-truth data profile** (from the real `watch-history.json` in repo root):
 
