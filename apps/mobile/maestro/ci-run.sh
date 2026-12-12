@@ -19,6 +19,22 @@ snapshot() {
 		adb -s "$serial" shell cat /sdcard/ui.xml >"$out/$1.xml" || true
 }
 
+# On the runner's software GPU, system apps (Pixel Launcher, System UI) hit
+# ANRs, and their "isn't responding" dialog covers the app under test. Turn
+# those dialogs off, and press "Wait" on any that still shows.
+adb -s "$serial" shell settings put global hide_error_dialogs 1
+dismiss_anr() {
+	local xml bounds x1 y1 x2 y2
+	xml="$(adb -s "$serial" shell cat /sdcard/ui.xml 2>/dev/null)"
+	grep -q "isn't responding" <<<"$xml" || return 0
+	bounds="$(grep -oE 'text="Wait"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' <<<"$xml" |
+		grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1)"
+	[ -n "$bounds" ] || return 0
+	read -r x1 y1 x2 y2 <<<"$(tr -c '0-9' ' ' <<<"$bounds")"
+	adb -s "$serial" shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
+	echo "dismissed a system ANR dialog"
+}
+
 adb -s "$serial" install -r "$apk" || exit 1
 bash "$here/push-fixtures.sh" "$serial" || exit 1
 
@@ -28,6 +44,8 @@ adb -s "$serial" logcat -c
 adb -s "$serial" shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 for _ in $(seq 1 60); do
 	adb -s "$serial" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+	dismiss_anr
+	adb -s "$serial" shell cat /sdcard/ui.xml 2>/dev/null | grep -q "isn't responding" && continue
 	adb -s "$serial" shell cat /sdcard/ui.xml 2>/dev/null | grep -q 'text="Library"' && break
 	sleep 3
 done

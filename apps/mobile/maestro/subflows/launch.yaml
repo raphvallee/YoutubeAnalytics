@@ -5,6 +5,12 @@ appId: io.github.raphvallee.musalytics
 ---
 - launchApp:
     clearState: true
+# Slow CI emulators show "<system app> isn't responding" over the app.
+- runFlow:
+    when:
+      visible: ".*isn't responding"
+    commands:
+      - tapOn: "Wait"
 - extendedWaitUntil:
     visible: "Library|Development Build"
     timeout: 30000
