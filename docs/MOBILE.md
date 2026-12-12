@@ -554,8 +554,8 @@ Estimates are focused days for one developer.
 | `packages/core` | Vitest (existing ~240 tests move here) + golden oracle scripts | Every PR |
 | `apps/web` | Existing Vitest + Playwright | Every PR (unchanged) |
 | `apps/mobile` units | Jest (`jest-expo`) + React Native Testing Library, run through `bun run` | Every PR |
-| `apps/mobile` builds | Android build + iOS Simulator build | Every PR touching `apps/mobile` or `packages/**` |
-| Mobile E2E | Maestro flows mirroring the Playwright smoke (import fixture, visit every tab, assert non-empty charts) | Android emulator on PRs from M4; iOS nightly from M11 |
+| `apps/mobile` builds | Android release build + iOS Simulator build (`mobile-native.yml`) | PRs touching native inputs (app config, config plugins, local modules, `apps/mobile/package.json`, assets, patches, Maestro flows), every mobile merge to main (Android only), or on demand. JS-only PRs get `tsc` + Jest in `ci.yml` |
+| Mobile E2E | Maestro flows mirroring the Playwright smoke (import fixture, visit every tab, assert non-empty charts) | Android emulator with the native builds above (from M4); iOS nightly from M11 |
 | Cross-platform equality | One golden fixture, results compared between web and mobile engines | Every PR touching core |
 | Performance | 120k synthetic dataset, JS-thread long-task monitor in dev builds (`src/engine/perf.ts`, also in release builds built with `EXPO_PUBLIC_PERF=1`) | Release checklist |
 

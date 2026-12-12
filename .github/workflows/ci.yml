@@ -1,7 +1,13 @@
 name: CI
 
 # PR gate only. Pushes to main are already gated by deploy.yml, which runs the
-# same checks before publishing to GitHub Pages.
+# web checks before publishing to GitHub Pages.
+#
+# Fast by design: lint, typecheck and unit tests, then the Playwright smoke,
+# each only for the part of the repo the PR touches. The Android / iOS native
+# builds and the Maestro flows live in mobile-native.yml: they only run when a
+# PR changes what the native projects are generated from, on demand, and after
+# a merge to main (docs/MOBILE.md §8).
 on:
   pull_request:
 
@@ -13,10 +19,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quality:
-    name: Lint, typecheck, test, build
+  # Which parts of the repo this PR touches. Reads the PR's file list from the
+  # API, so no checkout. packages/**, the root manifests and this workflow count
+  # for both apps.
+  changes:
+    name: Detect changes
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      web: ${{ steps.filter.outputs.web }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+    steps:
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            shared: &shared
+              - 'packages/**'
+              - 'package.json'
+              - 'bun.lock'
+              - '.github/workflows/ci.yml'
+            code:
+              - *shared
+              - 'apps/**'
+              - 'scripts/**'
+              - 'patches/**'
+              - 'biome.json'
+            web:
+              - *shared
+              - 'apps/web/**'
+            mobile:
+              - *shared
+              - 'apps/mobile/**'
+              - 'patches/**'
+
+  # Biome for the whole repo, plus the single-React check. Runs for any code
+  # change, docs-only PRs skip it.
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -37,27 +84,14 @@ jobs:
       - name: Lint
         run: bun run check
 
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Test
-        run: bun run test
-
-      - name: Build
-        run: bun run build
-
-      # The e2e job serves this exact build through `vite preview`, so a build
-      # failure surfaces there with the same output.
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: apps/web/dist
-          retention-days: 1
-
-  e2e:
-    name: E2E (Playwright)
-    needs: quality
+  # Web app and the packages it depends on (`@musalytics/web...` = web, core,
+  # tokens): typecheck, unit tests, build, then the Playwright smoke against
+  # that build. One job, so the e2e reuses this checkout and install instead
+  # of paying for a second runner and an artifact round trip.
+  web:
+    name: Web (typecheck, test, build, E2E)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,11 +111,14 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Download build artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: apps/web/dist
+      - name: Typecheck
+        run: bun run --filter '@musalytics/web...' typecheck
+
+      - name: Test
+        run: bun run --filter '@musalytics/web...' test
+
+      - name: Build
+        run: bun run build
 
       - name: Install Chromium
         working-directory: apps/web
@@ -99,37 +136,16 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
-  # Which parts of the repo this PR touches. The mobile builds only run when
-  # apps/mobile, packages/** or the lockfile change (docs/MOBILE.md §8).
-  changes:
-    name: Detect mobile changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      mobile: ${{ steps.diff.outputs.mobile }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
-      - id: diff
-        run: |
-          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
-            | grep -qE '^(apps/mobile/|packages/|bun\.lock$|package\.json$|\.github/workflows/ci\.yml$)'; then
-            echo "mobile=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "mobile=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  # Biome already runs for the whole repo in `quality`. This job typechecks and
-  # tests the app on its own, then builds the Android release APK for the
-  # Maestro job.
+  # Mobile app JS layer: typecheck, the committed engine bundle and licenses
+  # list, Jest. Catches what a JS change can break without compiling native
+  # code; the native builds are in mobile-native.yml.
   mobile:
-    name: Mobile (tsc, Jest, Android release build)
+    name: Mobile (typecheck, Jest)
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: apps/mobile
@@ -172,124 +188,3 @@ jobs:
 
       - name: Test
         run: bun run test --ci
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - uses: gradle/actions/setup-gradle@v6
-
-      # android/ is generated (Continuous Native Generation) and gitignored.
-      - name: Prebuild Android project
-        run: bunx expo prebuild --platform android --no-install
-
-      # One ABI keeps CI fast. A release build embeds the JS bundle, so the
-      # Maestro job below runs it without Metro. Expo's template signs release
-      # with the debug keystore; the APK is not distributed.
-      - name: Assemble release APK
-        working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
-
-      - name: Upload release APK
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-release-apk
-          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-          retention-days: 1
-
-  # The Maestro flows (apps/mobile/maestro, ports of the Playwright import
-  # specs) on an Android emulator, against the release APK built above.
-  mobile-e2e:
-    name: Mobile E2E (Maestro, Android emulator)
-    needs: mobile
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      MAESTRO_VERSION: "2.13.0"
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download release APK
-        uses: actions/download-artifact@v8
-        with:
-          name: android-release-apk
-          path: apk
-
-      # Hardware acceleration for the emulator on the Linux runner.
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Install Maestro
-        run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-
-      # Each `script` line runs on its own, so the whole run is one line.
-      - name: Run Maestro flows
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          PYTHON: python3
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7_pro
-          disable-animations: true
-          script: bash apps/mobile/maestro/ci-run.sh apk/app-release.apk emulator-5554
-
-      - name: Upload Maestro output
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: maestro-output
-          path: |
-            maestro-report.xml
-            maestro-debug
-          retention-days: 7
-
-  # Keeps iOS compiling while development happens on Windows (§0.9). No signing,
-  # no Apple account: a Simulator build only.
-  ios:
-    name: Mobile (iOS Simulator build)
-    needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        working-directory: apps/mobile
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        working-directory: .
-        run: bun install --frozen-lockfile
-
-      - name: Prebuild iOS project
-        run: bunx expo prebuild --platform ios
-
-      - name: Build for iOS Simulator
-        working-directory: apps/mobile/ios
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -workspace Musalytics.xcworkspace \
-            -scheme Musalytics \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO \
-            build | tail -n 200
