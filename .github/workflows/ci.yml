@@ -244,7 +244,7 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           disable-animations: true
-          script: adb install -r apk/app-release.apk && bash apps/mobile/maestro/push-fixtures.sh emulator-5554 && maestro test apps/mobile/maestro --format junit --output maestro-report.xml --debug-output maestro-debug
+          script: bash apps/mobile/maestro/ci-run.sh apk/app-release.apk emulator-5554
 
       - name: Upload Maestro output
         if: failure()
