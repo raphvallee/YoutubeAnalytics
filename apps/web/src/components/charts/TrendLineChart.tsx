@@ -1,3 +1,4 @@
+import { trendChartLabel } from "@musalytics/core/lib/chartLabels";
 import { OTHER_COLOR, SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { memo, useMemo } from "react";
 import {
@@ -41,7 +42,7 @@ export const TrendLineChart = memo(function TrendLineChart({
 			<div
 				className="min-h-0 flex-1"
 				role="img"
-				aria-label={label ?? `Trend line chart, ${data.length} periods`}
+				aria-label={label ?? trendChartLabel(data.length)}
 			>
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart

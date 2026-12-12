@@ -1,3 +1,4 @@
+import { worldMapLabel } from "@musalytics/core/lib/chartLabels";
 import { worldFeatures } from "@musalytics/core/lib/geo";
 import {
 	HEAT_RAMP,
@@ -87,14 +88,6 @@ const PRECISION_LABEL: Record<MapPoint["precision"], string> = {
 	city: "City",
 	subdivision: "State / region",
 	country: "Country",
-};
-
-const MODE_ARIA: Record<MapMode | "loading", string> = {
-	dots: "World map with a point at each artist's place of origin",
-	heat: "World map heat layer of artist origins, one glow per place",
-	"heat-plays":
-		"World map heat layer of artist origins weighted by all-time plays",
-	loading: "World map of artist origins, loading",
 };
 
 export function WorldMap({
@@ -195,7 +188,7 @@ export function WorldMap({
 					viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
 					className="h-full w-full cursor-grab active:cursor-grabbing select-none [touch-action:none]"
 					role="img"
-					aria-label={loading ? MODE_ARIA.loading : MODE_ARIA[mode]}
+					aria-label={worldMapLabel(mode, loading)}
 					aria-busy={loading || undefined}
 					onPointerDown={(e) => {
 						if (e.button !== 0) return;

@@ -1,3 +1,4 @@
+import { stackedAreaLabel } from "@musalytics/core/lib/chartLabels";
 /**
  * Stacked area over time, the phone port of the web `StackedErasChart`
  * (Taste over time, Track eras, the artist sheet's top tracks over time).
@@ -148,7 +149,7 @@ export const StackedAreaChart = memo(function StackedAreaChart({
 				yMax={yMax}
 				share={expand}
 				gesture={scrub.gesture}
-				accessibilityLabel={`Stacked area chart over time: ${seriesNames.join(", ") || "no series"}${expand ? " (share of listening)" : ""}`}
+				accessibilityLabel={stackedAreaLabel(seriesNames, expand)}
 				xLabels={(p) =>
 					labelIdx.map((i) => ({
 						x: xAt(i, n, p.width),

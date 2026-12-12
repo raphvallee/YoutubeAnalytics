@@ -35,18 +35,24 @@ export function ListRow({
 	accessibilityLabel,
 	testID,
 }: ListRowProps) {
+	const interactive = onPress !== undefined || onLongPress !== undefined;
+	// A display-only row is not `disabled`: TalkBack would read "disabled" on
+	// every channel row. It is one focusable text element instead.
 	return (
 		<Pressable
 			onPress={onPress}
 			onLongPress={onLongPress}
-			disabled={!onPress && !onLongPress}
-			accessibilityRole={onPress ? "button" : undefined}
+			accessible
+			accessibilityRole={onPress ? "button" : "text"}
 			accessibilityLabel={accessibilityLabel}
+			accessibilityHint={
+				onLongPress ? "Long-press for more options" : undefined
+			}
 			testID={testID}
 			style={({ pressed }) => [
 				styles.row,
 				!last && styles.divider,
-				pressed && styles.pressed,
+				pressed && interactive && styles.pressed,
 			]}
 		>
 			{rank !== undefined ? (

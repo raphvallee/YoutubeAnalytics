@@ -1,6 +1,7 @@
 import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
 import { estSeconds } from "@musalytics/core/analytics/queries";
+import { compareTrendLabel } from "@musalytics/core/lib/chartLabels";
 import { formatDuration } from "@musalytics/core/lib/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -205,7 +206,7 @@ export default function MusicView() {
 					<TrendLineChart
 						data={compare.data.currentTrend}
 						compareData={compare.data.snapshotTrend ?? undefined}
-						label={`Compare trend: total music plays per ${affinityBucket} for the current dataset and snapshot ${snapActive?.name ?? ""}`}
+						label={compareTrendLabel(affinityBucket, snapActive?.name ?? "")}
 					/>
 				</ChartCard>
 			)}

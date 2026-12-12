@@ -56,6 +56,7 @@ export function PlotFrame({
 	overlay,
 	children,
 	accessibilityLabel,
+	accessibilityHint,
 	testID,
 }: {
 	width: number;
@@ -69,6 +70,7 @@ export function PlotFrame({
 	overlay?: (plot: PlotSize) => ReactNode;
 	children: (plot: PlotSize) => ReactNode;
 	accessibilityLabel: string;
+	accessibilityHint?: string;
 	testID?: string;
 }) {
 	const plot = plotSize(width, height);
@@ -83,6 +85,7 @@ export function PlotFrame({
 			accessible
 			accessibilityRole="image"
 			accessibilityLabel={accessibilityLabel}
+			accessibilityHint={accessibilityHint}
 			testID={testID}
 			collapsable={false}
 		>

@@ -1,3 +1,4 @@
+import { affinityChartLabel } from "@musalytics/core/lib/chartLabels";
 /**
  * Artist play frequency (web `ArtistAffinityChart`, §4 "Artist affinity chart
  * with Brush zoom": pinch / pan on the chart + range handle).
@@ -268,7 +269,8 @@ export const AffinityChart = memo(function AffinityChart({
 				height={height}
 				yMax={yMax}
 				gesture={gesture}
-				accessibilityLabel={`Play frequency area chart, ${n} buckets. Pinch to zoom, long-press to read a value.`}
+				accessibilityLabel={affinityChartLabel(n)}
+				accessibilityHint="Pinch to zoom, long-press to read a value."
 				xLabels={(p) =>
 					labelIdx.map((j) => ({
 						x: toLabelX(win[0] + j, win, p.width),

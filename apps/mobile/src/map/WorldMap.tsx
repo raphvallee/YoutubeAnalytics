@@ -1,3 +1,4 @@
+import { worldMapLabel } from "@musalytics/core/lib/chartLabels";
 /**
  * The World Map (docs/MOBILE.md §6.4) drawn with Skia, a port of the web
  * `WorldMap` (apps/web/src/components/charts/WorldMap.tsx): same projection,
@@ -281,11 +282,7 @@ export function WorldMap({
 					style={{ width, height }}
 					testID="world-map"
 					accessibilityRole="image"
-					accessibilityLabel={
-						loading
-							? "World map of artist origins, loading"
-							: `World map, ${points.length} places`
-					}
+					accessibilityLabel={worldMapLabel(mode, loading)}
 				>
 					<Group transform={transform}>
 						<Path path={landShape} color={LAND} />

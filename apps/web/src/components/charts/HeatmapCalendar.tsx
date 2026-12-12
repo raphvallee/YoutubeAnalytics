@@ -1,4 +1,5 @@
 import type { Calendar, HeatCell } from "@musalytics/core/analytics/heatmap";
+import { calendarLabel } from "@musalytics/core/lib/chartLabels";
 import { format } from "date-fns";
 import { memo, useMemo, useState } from "react";
 
@@ -65,7 +66,7 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 				<div
 					className="relative flex min-h-0 flex-1 items-start gap-2 overflow-x-auto pb-1"
 					role="img"
-					aria-label={`Watch-time calendar: ${calendar.total.toLocaleString()} streams across ${calendar.activeDays.toLocaleString()} active days, busiest day ${calendar.max.toLocaleString()} streams.`}
+					aria-label={calendarLabel(calendar, (n) => n.toLocaleString())}
 					onMouseLeave={() => setHover(null)}
 					onMouseOver={(e) => {
 						const day = (e.target as HTMLElement).dataset?.day;

@@ -5,6 +5,7 @@ import Animated, {
 	Easing,
 	interpolate,
 	useAnimatedStyle,
+	useReducedMotion,
 	useSharedValue,
 	withRepeat,
 	withTiming,
@@ -17,21 +18,27 @@ export type SkeletonProps = {
 	borderRadius?: number;
 };
 
-/** Loading placeholder with a shimmer sweep, run on the UI thread (§3.1). */
+/**
+ * Loading placeholder with a shimmer sweep, run on the UI thread (§3.1).
+ * With the system Reduce Motion / Remove animations setting on, it is a
+ * still block.
+ */
 export function Skeleton({
 	width = "100%",
 	height = 16,
 	borderRadius = radius.pill,
 }: SkeletonProps) {
 	const progress = useSharedValue(0);
+	const reduceMotion = useReducedMotion();
 
 	useEffect(() => {
+		if (reduceMotion) return;
 		progress.value = withRepeat(
 			withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.ease) }),
 			-1,
 		);
 		return () => cancelAnimation(progress);
-	}, [progress]);
+	}, [progress, reduceMotion]);
 
 	const sweep = useAnimatedStyle(() => ({
 		transform: [
@@ -45,7 +52,9 @@ export function Skeleton({
 			accessibilityLabel="Loading"
 			style={[styles.base, { width, height, borderRadius }]}
 		>
-			<Animated.View style={[StyleSheet.absoluteFill, styles.shine, sweep]} />
+			{reduceMotion ? null : (
+				<Animated.View style={[StyleSheet.absoluteFill, styles.shine, sweep]} />
+			)}
 		</View>
 	);
 }

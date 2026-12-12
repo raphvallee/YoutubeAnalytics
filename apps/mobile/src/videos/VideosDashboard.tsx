@@ -1,3 +1,8 @@
+import {
+	HOUR_BARS_LABEL,
+	viewingTrendLabel,
+	WEEKDAY_BARS_LABEL,
+} from "@musalytics/core/lib/chartLabels";
 /**
  * The Videos tab (docs/MOBILE.md §6.3), mirroring the web `VideoView`: the
  * same `videoDashboard` request, the same cards in the same order, in the
@@ -233,7 +238,7 @@ export function VideosDashboard() {
 								<TrendLineChart
 									data={data.trend}
 									seriesLabel="Views"
-									accessibilityLabel={`Viewing trend line chart, views per ${bucket}`}
+									accessibilityLabel={viewingTrendLabel(bucket)}
 								/>
 							)}
 						</ShareableCard>
@@ -261,7 +266,7 @@ export function VideosDashboard() {
 								<BarsChart
 									data={hours}
 									labelEvery={6}
-									accessibilityLabel="Bar chart of views by hour of day, 24 bars"
+									accessibilityLabel={HOUR_BARS_LABEL}
 									testID="hours-chart"
 								/>
 							)}
@@ -277,7 +282,7 @@ export function VideosDashboard() {
 							) : (
 								<BarsChart
 									data={weekdays}
-									accessibilityLabel="Bar chart of views by weekday, 7 bars"
+									accessibilityLabel={WEEKDAY_BARS_LABEL}
 									testID="weekdays-chart"
 								/>
 							)}

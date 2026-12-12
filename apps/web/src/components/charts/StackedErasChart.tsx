@@ -1,4 +1,5 @@
 import type { StackRow } from "@musalytics/core/analytics/queries";
+import { stackedAreaLabel } from "@musalytics/core/lib/chartLabels";
 import { OTHER_COLOR, seriesColor } from "@musalytics/core/lib/palette";
 import { memo, useMemo, useState } from "react";
 import {
@@ -51,12 +52,7 @@ export const StackedErasChart = memo(function StackedErasChart({
 				style={{ height }}
 				className="min-h-0"
 				role="img"
-				aria-label={
-					label ??
-					`Stacked area chart over time: ${seriesNames.join(", ") || "no series"}${
-						expand ? " (share of listening)" : ""
-					}`
-				}
+				aria-label={label ?? stackedAreaLabel(seriesNames, expand)}
 			>
 				<ResponsiveContainer width="100%" height="100%">
 					<AreaChart

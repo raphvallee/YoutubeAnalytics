@@ -1,3 +1,4 @@
+import { barsChartLabel } from "@musalytics/core/lib/chartLabels";
 import { OTHER_COLOR, SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { memo } from "react";
 import {
@@ -37,7 +38,7 @@ export const BarsChart = memo(function BarsChart({
 		<div
 			className="h-full"
 			role="img"
-			aria-label={label ?? `Bar chart, ${data.length} bars`}
+			aria-label={label ?? barsChartLabel(data.length)}
 		>
 			<ResponsiveContainer width="100%" height="100%">
 				<BarChart

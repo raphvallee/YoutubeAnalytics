@@ -1,4 +1,5 @@
 import type { SeriesPoint } from "@musalytics/core/analytics/queries";
+import { affinityChartLabel } from "@musalytics/core/lib/chartLabels";
 import { memo } from "react";
 import {
 	Area,
@@ -24,7 +25,7 @@ export const ArtistAffinityChart = memo(function ArtistAffinityChart({
 		<div
 			className="h-full"
 			role="img"
-			aria-label={`Play frequency area chart, ${points.length} buckets`}
+			aria-label={affinityChartLabel(points.length)}
 		>
 			<ResponsiveContainer width="100%" height="100%">
 				<AreaChart

@@ -1,3 +1,4 @@
+import { compareTrendLabel } from "@musalytics/core/lib/chartLabels";
 /**
  * The Music tab (docs/MOBILE.md §6.1), mirroring the web `MusicView`:
  * the same requests, the same cards in the same order, in the phone layout of
@@ -360,7 +361,10 @@ export function MusicDashboard() {
 									data={compare.data.currentTrend}
 									compareData={compare.data.snapshotTrend}
 									compareLabel={snapActive.name}
-									accessibilityLabel={`Compare trend: total music plays per ${bucket} for the current dataset and snapshot ${snapActive.name}`}
+									accessibilityLabel={compareTrendLabel(
+										bucket,
+										snapActive.name,
+									)}
 								/>
 							</ShareableCard>
 						) : snapActive ? (

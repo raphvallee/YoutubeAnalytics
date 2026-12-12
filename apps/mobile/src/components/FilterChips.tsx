@@ -14,6 +14,7 @@ import {
 	StyleSheet,
 	View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
 import { hapticChange } from "@/lib/haptics";
@@ -45,10 +46,11 @@ export function FilterChips({
 	const active = activeChip({ preset, selectedYear, custom });
 	const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
 	const isCustom = active === "custom";
+	const reduceMotion = useReducedMotion();
 	// The custom chip is inserted at the start; bring it into view.
 	useEffect(() => {
-		if (isCustom) scroller.current?.scrollTo({ x: 0, animated: true });
-	}, [isCustom]);
+		if (isCustom) scroller.current?.scrollTo({ x: 0, animated: !reduceMotion });
+	}, [isCustom, reduceMotion]);
 
 	return (
 		<ScrollView

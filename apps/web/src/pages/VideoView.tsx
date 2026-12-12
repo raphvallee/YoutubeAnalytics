@@ -1,5 +1,10 @@
 import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import {
+	HOUR_BARS_LABEL,
+	viewingTrendLabel,
+	WEEKDAY_BARS_LABEL,
+} from "@musalytics/core/lib/chartLabels";
 import { SERIES_COLORS } from "@musalytics/core/lib/palette";
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router";
@@ -148,7 +153,7 @@ export default function VideoView() {
 				{data && (
 					<TrendLineChart
 						data={data.trend}
-						label={`Viewing trend line chart, views per ${trendBucket}`}
+						label={viewingTrendLabel(trendBucket)}
 					/>
 				)}
 			</ChartCard>
@@ -174,12 +179,7 @@ export default function VideoView() {
 					height={280}
 					loading={loading}
 				>
-					{data && (
-						<BarsChart
-							data={hourData}
-							label="Bar chart of views by hour of day, 24 bars"
-						/>
-					)}
+					{data && <BarsChart data={hourData} label={HOUR_BARS_LABEL} />}
 				</ChartCard>
 				<ChartCard
 					title="Day of week"
@@ -187,12 +187,7 @@ export default function VideoView() {
 					height={280}
 					loading={loading}
 				>
-					{data && (
-						<BarsChart
-							data={weekdayData}
-							label="Bar chart of views by weekday, 7 bars"
-						/>
-					)}
+					{data && <BarsChart data={weekdayData} label={WEEKDAY_BARS_LABEL} />}
 				</ChartCard>
 			</div>
 		</div>

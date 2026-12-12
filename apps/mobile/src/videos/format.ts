@@ -1,3 +1,4 @@
+import { calendarLabel } from "@musalytics/core/lib/chartLabels";
 /**
  * Display helpers for the Videos tab. Pure, like `music/format.ts`: every
  * input is an engine answer (24 hours, 7 weekdays, at most 25 channels, the
@@ -75,5 +76,5 @@ export function dayTip(cell: HeatCell): string {
 
 /** Screen-reader summary, the web calendar's aria-label. */
 export function calendarSummary(calendar: Calendar): string {
-	return `Watch-time calendar: ${formatCount(calendar.total)} streams across ${formatCount(calendar.activeDays)} active days, busiest day ${formatCount(calendar.max)} streams.`;
+	return calendarLabel(calendar, formatCount);
 }
