@@ -1,0 +1,46 @@
+// Gradle init script for release builds on Windows (docs/MOBILE.md §13,
+// "Release build on Windows"). Not needed on Linux or macOS, and not used by CI.
+//
+// react-native-gesture-handler's RelWithDebInfo CMake step runs
+// `build/intermediates/cxx/RelWithDebInfo/<hash>/logs/x86_64/prefab_command.bat`
+// through CreateProcess, which refuses paths of 260 characters or more; inside
+// the Bun isolated-install tree that path is 260+. `subst` and junctions do
+// not help, because Gradle and Node resolve the real path.
+//
+// This script moves the listed libraries' build directory and CMake staging
+// directory to a short folder on the SAME drive (the React Native Gradle
+// plugin computes relative paths between the project and its build folder,
+// which fails across drives), and turns the library's own `android/build`
+// into a junction to it, because its CMakeLists.txt reads
+// `./build/generated/source/codegen/jni` relative to the sources.
+//
+// Usage, from apps/mobile/android (Git Bash):
+//   MUSALYTICS_SHORT_BUILD=D:/mb ./gradlew -I ../scripts/windows-short-build.gradle \
+//     assembleRelease -PreactNativeArchitectures=x86_64
+// MUSALYTICS_SHORT_BUILD defaults to C:/mb; use a folder on the repo's drive.
+
+def shortRoot = new File(System.getenv("MUSALYTICS_SHORT_BUILD") ?: "C:/mb")
+def longPathProjects = ["react-native-gesture-handler"]
+
+allprojects { p ->
+	if (!longPathProjects.contains(p.name)) return
+	def target = new File(shortRoot, p.name)
+	def link = new File(p.projectDir, "build")
+	target.mkdirs()
+	def pointsAtTarget = link.exists() &&
+		link.toPath().toRealPath() == target.toPath().toRealPath()
+	if (!pointsAtTarget) {
+		if (link.exists()) p.delete(link)
+		def proc = ["cmd", "/c", "mklink", "/J", link.absolutePath, target.absolutePath].execute()
+		proc.waitFor()
+		if (proc.exitValue() != 0) {
+			throw new GradleException("mklink failed: " + proc.errorStream.text)
+		}
+		println("short build dir: ${link} -> ${target}")
+	}
+	p.layout.buildDirectory.set(target)
+	p.plugins.withId("com.android.library") {
+		p.android.externalNativeBuild.cmake.buildStagingDirectory =
+			new File(shortRoot, p.name + "-cxx")
+	}
+}
