@@ -16,6 +16,8 @@ import { decodePack } from "@musalytics/core/codec/datasetPack";
 import {
 	decodeLibraryFile,
 	describeLibrary,
+	hasZipMagic,
+	isLibraryArchive,
 	LibraryFileError,
 	libraryProvenance,
 	librarySignature,
@@ -33,6 +35,11 @@ import {
 	type RawTakeoutEntry,
 } from "@musalytics/core/ingestion/normalize";
 import type { IngestPhase } from "@musalytics/core/ingestion/progressText";
+import {
+	listZipEntries,
+	readZipEntryBytes,
+	takeoutEntries,
+} from "@musalytics/core/ingestion/zip";
 import type {
 	ArtistOrigin,
 	LikedTrack,
@@ -52,6 +59,7 @@ export type { IngestPhase };
 export type IngestRequest =
 	| { type: "ingest"; files: File[]; options: CommitOptions }
 	| { type: "classify"; files: File[] }
+	| { type: "expand"; files: File[] }
 	| { type: "exportLibrary"; createdAt: number };
 
 export type IngestResponse =
@@ -64,9 +72,50 @@ export type IngestResponse =
 			rows?: number;
 	  }
 	| { type: "verdicts"; verdicts: FileVerdict[] }
+	| { type: "expanded"; groups: ExpandedFile[] }
 	| { type: "done"; summary: IngestSummary; verdicts: FileVerdict[] }
 	| { type: "exported"; file: LibraryExport }
 	| { type: "error"; message: string };
+
+/**
+ * What one picked file stages as. A Takeout `.zip` becomes the history and
+ * playlist files inside it (`zip` names the archive); anything else, a
+ * Musalytics library file included, stages as itself.
+ */
+export interface ExpandedFile {
+	source: string;
+	zip: boolean;
+	files: File[];
+}
+
+/**
+ * Open a Takeout archive and pull out the entries worth importing
+ * (`takeoutEntries`: watch-history JSON and playlist CSVs). Each entry is
+ * inflated here, off the UI thread, into a plain `File`, so the rest of the
+ * pipeline (classify, ingest) treats it exactly like a dropped file.
+ */
+async function expandFile(file: File): Promise<ExpandedFile> {
+	const source = blobByteSource(file);
+	const asIs: ExpandedFile = { source: file.name, zip: false, files: [file] };
+	if (file.size < 22 || !hasZipMagic(await source.read(0, 4))) return asIs;
+	const entries = await listZipEntries(source);
+	if (isLibraryArchive(entries)) return asIs;
+	const files: File[] = [];
+	for (const { entry, role } of takeoutEntries(entries)) {
+		// A fresh `new Uint8Array(size)`, so its buffer is a plain ArrayBuffer.
+		const bytes = (await readZipEntryBytes(
+			source,
+			entry,
+		)) as Uint8Array<ArrayBuffer>;
+		files.push(
+			new File([bytes], entry.name.split("/").pop() ?? entry.name, {
+				type: role === "playlist" ? "text/csv" : "application/json",
+				lastModified: file.lastModified,
+			}),
+		);
+	}
+	return { source: file.name, zip: true, files };
+}
 
 /** How many bytes of a file we read to decide what it is. */
 const HEAD_BYTES = 512 * 1024;
@@ -131,6 +180,20 @@ self.onmessage = async (event: MessageEvent<IngestRequest>) => {
 			self.postMessage({ type: "exported", file } satisfies IngestResponse, [
 				file.bytes.buffer,
 			]);
+		} catch (err) {
+			post({
+				type: "error",
+				message: err instanceof Error ? err.message : String(err),
+			});
+		}
+		return;
+	}
+
+	if (req.type === "expand") {
+		try {
+			const groups: ExpandedFile[] = [];
+			for (const file of req.files) groups.push(await expandFile(file));
+			post({ type: "expanded", groups });
 		} catch (err) {
 			post({
 				type: "error",

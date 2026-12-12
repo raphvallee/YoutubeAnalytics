@@ -7,9 +7,13 @@ import type { FileVerdict } from "@musalytics/core/ingestion/detect";
 import type { IngestProgress } from "@musalytics/core/ingestion/progressText";
 import type { CommitOptions, IngestSummary } from "@/db/db";
 import type { LibraryExport } from "@/db/library";
-import type { IngestRequest, IngestResponse } from "./ingestion.worker";
+import type {
+	ExpandedFile,
+	IngestRequest,
+	IngestResponse,
+} from "./ingestion.worker";
 
-export type { IngestProgress, LibraryExport };
+export type { ExpandedFile, IngestProgress, LibraryExport };
 
 export interface IngestResult {
 	summary: IngestSummary;
@@ -66,6 +70,36 @@ export function classifyFiles(
 			reject(new Error(event.message || "Worker crashed"));
 		};
 		const request: IngestRequest = { type: "classify", files };
+		worker.postMessage(request);
+	});
+}
+
+/** True when a picked file might be a zip, so it is worth opening. */
+export function maybeZip(file: File): boolean {
+	return /\.zip$/i.test(file.name) || /zip/i.test(file.type);
+}
+
+/**
+ * Expand Takeout `.zip` files into the history and playlist files inside
+ * them (docs/MOBILE.md §2.5), in the worker. Other files, and Musalytics
+ * library files, come back as themselves.
+ */
+export function expandFiles(files: File[]): Promise<ExpandedFile[]> {
+	if (!files.some(maybeZip)) {
+		return Promise.resolve(
+			files.map((file) => ({ source: file.name, zip: false, files: [file] })),
+		);
+	}
+	return new Promise((resolve, reject) => {
+		const worker = newWorker();
+		worker.onmessage = onMessage(worker, resolve, reject, {}, (msg) =>
+			msg.type === "expanded" ? msg.groups : null,
+		);
+		worker.onerror = (event) => {
+			worker.terminate();
+			reject(new Error(event.message || "Worker crashed"));
+		};
+		const request: IngestRequest = { type: "expand", files };
 		worker.postMessage(request);
 	});
 }

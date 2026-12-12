@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { clearDataset, getDatasetMeta } from "@/db/db";
 import {
 	classifyFiles,
+	expandFiles,
 	exportLibraryFile,
 	type IngestProgress,
 	type IngestResult,
@@ -160,7 +161,7 @@ export default function ImportView() {
 	 * turn out to be identical, while a same-named file with different content
 	 * stays and gets a `-2` / `-3` label (see `disambiguateNames`).
 	 */
-	const stageFiles = useCallback(
+	const stageExpanded = useCallback(
 		(files: File[]) => {
 			// Cheap pre-filter on name+size+mtime: stops one file being staged twice
 			// in the same tick, before we have paid to read its head.
@@ -244,6 +245,42 @@ export default function ImportView() {
 				});
 		},
 		[commitStaged],
+	);
+
+	const [expanding, setExpanding] = useState(false);
+	/**
+	 * Entry point for a drop or a pick. A Takeout `.zip` is opened first (in
+	 * the worker) and its history and playlist files stage as separate rows,
+	 * so a whole archive goes through the same preflight as loose files.
+	 */
+	const stageFiles = useCallback(
+		async (files: File[]) => {
+			if (files.length === 0) return;
+			setExpanding(true);
+			try {
+				const groups = await expandFiles(files);
+				const zips = groups.filter((g) => g.zip);
+				const empty = zips.filter((g) => g.files.length === 0);
+				stageExpanded(groups.flatMap((g) => g.files));
+				if (empty.length > 0) {
+					setError(
+						`No watch history or playlist files found in ${empty.map((g) => g.source).join(", ")}. Export "YouTube and YouTube Music" history from Google Takeout.`,
+					);
+				} else if (zips.length > 0) {
+					const count = zips.reduce((n, g) => n + g.files.length, 0);
+					setNotice(
+						`Extracted ${count} file${count === 1 ? "" : "s"} from ${zips.map((g) => g.source).join(", ")}.`,
+					);
+				}
+			} catch (err) {
+				setError(
+					`Could not open the archive: ${err instanceof Error ? err.message : String(err)}`,
+				);
+			} finally {
+				setExpanding(false);
+			}
+		},
+		[stageExpanded],
 	);
 
 	/** Pull one file back out of the batch (it can be dropped again later). */
@@ -341,15 +378,16 @@ export default function ImportView() {
 			// No filename or extension filter: classification decides what a
 			// file is, so a Takeout folder can be dropped whole - and a second
 			// drop appends to the batch instead of replacing it.
-			stageFiles(Array.from(e.dataTransfer.files));
+			void stageFiles(Array.from(e.dataTransfer.files));
 		},
 		[importing, reloading, stageFiles],
 	);
 
 	const onPick = useCallback(
 		(e: React.ChangeEvent<HTMLInputElement>) => {
-			stageFiles(Array.from(e.target.files ?? []));
+			const files = Array.from(e.target.files ?? []);
 			e.target.value = "";
+			void stageFiles(files);
 		},
 		[stageFiles],
 	);
@@ -486,10 +524,17 @@ export default function ImportView() {
 							</p>
 						)}
 					</>
+				) : expanding ? (
+					<>
+						<p className="font-medium">Opening the Takeout archive…</p>
+						<p className="text-sm text-muted-foreground">
+							Extracting watch history and playlists
+						</p>
+					</>
 				) : (
 					<>
 						<p className="font-medium">
-							Drop Takeout files here, or click to browse
+							Drop Takeout files or a Takeout .zip here, or click to browse
 						</p>
 						<p className="text-sm text-muted-foreground">
 							{staged.length > 0
