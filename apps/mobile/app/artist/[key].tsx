@@ -10,10 +10,11 @@
 
 import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import { chart } from "@musalytics/tokens";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AffinityChart } from "@/charts/AffinityChart";
 import { StackedAreaChart } from "@/charts/StackedAreaChart";
 import { AppText } from "@/components/AppText";
@@ -23,11 +24,12 @@ import { Skeleton } from "@/components/Skeleton";
 import { useAnalytics } from "@/engine/useAnalytics";
 import { bucketAdjective, formatEst, formatPlays } from "@/music/format";
 import { RowsSkeleton, TrackRows } from "@/music/Leaderboards";
+import type { ViewHandle } from "@/share/captureImage";
 import {
-	captureViewToPng,
-	shareImage,
-	type ViewHandle,
-} from "@/share/captureImage";
+	CaptureContext,
+	exportMenuItems,
+	useImageExport,
+} from "@/share/useImageExport";
 import { useResolvedRange } from "@/state/filters";
 import { colors, fonts, maxContentWidth, space } from "@/theme";
 import { uiIcons } from "@/theme/uiIcons";
@@ -50,24 +52,10 @@ export default function ArtistSheet() {
 	const data = artist.data;
 	const cardRef = useRef<ViewHandle>(null);
 	const [menu, setMenu] = useState(false);
-	const [exporting, setExporting] = useState(false);
+	const [shareMenu, setShareMenu] = useState(false);
+	const { capturing: exporting, exportAs } = useImageExport(cardRef, name);
 	const shareOnLoad = useRef(params.share === "1");
-
-	const shareCard = async () => {
-		setExporting(true);
-		try {
-			await new Promise((r) => requestAnimationFrame(() => r(null)));
-			const file = await captureViewToPng(cardRef, name);
-			await shareImage(file, name);
-		} catch (err) {
-			Alert.alert(
-				"Could not export the image",
-				err instanceof Error ? err.message : String(err),
-			);
-		} finally {
-			setExporting(false);
-		}
-	};
+	const shareCard = () => exportAs("share");
 
 	useEffect(() => {
 		if (!shareOnLoad.current || data === null) return;
@@ -94,20 +82,29 @@ export default function ArtistSheet() {
 					>
 						{name}
 					</AppText>
-					<Pressable
-						onPress={() => void shareCard()}
-						disabled={data === null || exporting}
-						accessibilityRole="button"
-						accessibilityLabel={`Share ${name} as an image`}
-						hitSlop={8}
-						style={({ pressed }) => [
-							styles.iconButton,
-							pressed && styles.pressed,
-						]}
-						testID="artist-share"
-					>
-						<Icon ios="square.and.arrow.up" android="share" size={20} />
-					</Pressable>
+					<View>
+						<Pressable
+							onPress={() => setShareMenu(true)}
+							disabled={data === null || exporting}
+							accessibilityRole="button"
+							accessibilityLabel={`Share ${name} as an image`}
+							hitSlop={8}
+							style={({ pressed }) => [
+								styles.iconButton,
+								pressed && styles.pressed,
+							]}
+							testID="artist-share"
+						>
+							<Icon ios="square.and.arrow.up" android="share" size={20} />
+						</Pressable>
+						<Menu
+							open={shareMenu}
+							onClose={() => setShareMenu(false)}
+							title={name}
+							anchor={{ right: 0, top: 40 }}
+							items={exportMenuItems((t) => void exportAs(t))}
+						/>
+					</View>
 					<View>
 						<Pressable
 							onPress={() => setMenu(true)}
@@ -137,47 +134,55 @@ export default function ArtistSheet() {
 					</View>
 				</View>
 
-				<View ref={cardRef} collapsable={false} style={styles.capture}>
-					{exporting ? (
-						<AppText variant="cardTitle" style={styles.exportTitle}>
-							{name}
-						</AppText>
-					) : null}
-					{artist.pending ? (
-						<View
-							style={styles.section}
-							accessibilityLabel="Crunching this artist"
-						>
-							<Skeleton width="70%" height={14} />
-							<Skeleton height={200} />
-						</View>
-					) : data === null ? null : data.affinityTotal === 0 ? (
-						<AppText tone="muted">No data for this artist in range.</AppText>
-					) : (
-						<>
-							<AppText tone="muted" testID="artist-totals">
-								{formatPlays(data.affinityTotal)} · est.{" "}
-								{formatEst(data.affinityTotal)} · {label}
+				<CaptureContext.Provider value={exporting}>
+					<View
+						ref={cardRef}
+						collapsable={false}
+						style={[styles.capture, exporting && styles.exporting]}
+					>
+						{exporting ? (
+							<AppText variant="cardTitle" style={styles.exportTitle}>
+								{name}
 							</AppText>
-							<View style={styles.section}>
-								<AppText style={styles.heading}>
-									Play frequency ({bucketAdjective(bucket)})
-								</AppText>
-								<AffinityChart points={data.affinity} />
+						) : null}
+						{artist.pending ? (
+							<View
+								style={styles.section}
+								accessibilityLabel="Crunching this artist"
+							>
+								<Skeleton width="70%" height={14} />
+								<Skeleton height={200} />
 							</View>
-							{data.eras.seriesNames.length > 0 ? (
+						) : data === null ? null : data.affinityTotal === 0 ? (
+							<AppText tone="muted">No data for this artist in range.</AppText>
+						) : (
+							<>
+								<AppText tone="muted" testID="artist-totals">
+									{formatPlays(data.affinityTotal)} · est.{" "}
+									{formatEst(data.affinityTotal)} · {label}
+								</AppText>
 								<View style={styles.section}>
-									<AppText style={styles.heading}>Top tracks over time</AppText>
-									<StackedAreaChart
-										rows={data.eras.rows}
-										seriesNames={data.eras.seriesNames}
-										height={170}
-									/>
+									<AppText style={styles.heading}>
+										Play frequency ({bucketAdjective(bucket)})
+									</AppText>
+									<AffinityChart points={data.affinity} />
 								</View>
-							) : null}
-						</>
-					)}
-				</View>
+								{data.eras.seriesNames.length > 0 ? (
+									<View style={styles.section}>
+										<AppText style={styles.heading}>
+											Top tracks over time
+										</AppText>
+										<StackedAreaChart
+											rows={data.eras.rows}
+											seriesNames={data.eras.seriesNames}
+											height={170}
+										/>
+									</View>
+								) : null}
+							</>
+						)}
+					</View>
+				</CaptureContext.Provider>
 
 				<View style={styles.section}>
 					<AppText style={styles.heading}>Top tracks</AppText>
@@ -228,6 +233,8 @@ const styles = StyleSheet.create({
 		paddingVertical: space.xs,
 	},
 	exportTitle: { fontFamily: fonts.semibold },
+	// Flat export background (#0d0d0d) out to the 12pt margin, as on web.
+	exporting: { backgroundColor: chart.exportBackground },
 	section: { gap: space.sm },
 	heading: { fontFamily: fonts.medium },
 });

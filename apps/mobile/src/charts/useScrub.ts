@@ -8,7 +8,7 @@
  */
 
 import * as Haptics from "expo-haptics";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
 import {
 	Gesture,
@@ -21,6 +21,7 @@ import {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { CaptureContext } from "@/share/CaptureContext";
 import { indexAtX } from "./geometry";
 
 export interface Scrub {
@@ -52,6 +53,11 @@ export interface ScrubOptions {
 export function useScrub({ count, width, left, toIndex }: ScrubOptions): Scrub {
 	const [index, setIndex] = useState<number | null>(null);
 	const shared = useSharedValue(-1);
+	// A pinned tooltip and scrub line never end up in an exported image.
+	const capturing = useContext(CaptureContext);
+	useEffect(() => {
+		if (capturing) shared.value = -1;
+	}, [capturing, shared]);
 
 	const onChange = useCallback((next: number) => {
 		setIndex(next < 0 ? null : next);
@@ -96,7 +102,7 @@ export function useScrub({ count, width, left, toIndex }: ScrubOptions): Scrub {
 	return {
 		gesture,
 		pan,
-		index: index !== null && index < count ? index : null,
+		index: !capturing && index !== null && index < count ? index : null,
 		shared,
 		clear,
 	};
