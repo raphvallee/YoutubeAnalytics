@@ -98,6 +98,21 @@ function sameNamedExports(): string[] {
 }
 
 /**
+ * Keep the suite hermetic and the pages unobstructed: the artist-origin lookup
+ * (on by default) never reaches MusicBrainz or Open-Meteo from a test, and its
+ * one-time notice dialog counts as already dismissed. `phone.spec.ts` covers
+ * the dialog itself.
+ */
+test.beforeEach(async ({ page }) => {
+	await page.route(/musicbrainz\.org|open-meteo\.com/, (route) =>
+		route.abort(),
+	);
+	await page.addInitScript(() => {
+		localStorage.setItem("origin-notice-seen", "1");
+	});
+});
+
+/**
  * Blueprint Phase 5 checkpoint smoke:
  * import fixture → navigate all pages → assert non-empty content.
  * Each test gets a fresh browser context = fresh IndexedDB.
@@ -632,8 +647,9 @@ test("the repo link stays in view on a page taller than the viewport", async ({
 	await expect(repoLink).toBeInViewport();
 });
 
-test("world map renders with origins lookups disabled", async ({ page }) => {
-	// Keep the smoke hermetic: never hit MusicBrainz/Open-Meteo from CI.
+test("world map shows the enable state while origin lookup is off", async ({
+	page,
+}) => {
 	await page.addInitScript(() => {
 		localStorage.setItem("origin-lookup-optin", "0");
 	});
@@ -642,14 +658,27 @@ test("world map renders with origins lookups disabled", async ({ page }) => {
 	await expect(page.getByText("Imported dataset")).toBeVisible({
 		timeout: 15_000,
 	});
+	// The placed counter on the Import page gives way too (MOBILE.md §2.6).
+	await expect(page.getByText("Lookup is off.")).toBeVisible();
 
 	await page.goto(`${BASE}map`);
 	await expect(page.getByRole("heading", { name: "World map" })).toBeVisible();
+	// Off: no map, no origins list, no counter - one enable state instead.
+	await expect(
+		page.getByRole("img", { name: /World map with a point/ }),
+	).toHaveCount(0);
+	await page
+		.getByRole("button", { name: "Enable artist origin lookup" })
+		.click();
 	await expect(
 		page.getByRole("img", { name: /World map with a point/ }),
 	).toBeVisible();
-	// No cache yet and lookups off: origins table shows its empty state.
-	await expect(page.getByText(/No origins resolved yet/)).toBeVisible();
+	await expect(
+		page.getByText(/artists placed|Resolving origins/),
+	).toBeVisible();
+	expect(
+		await page.evaluate(() => localStorage.getItem("origin-lookup-optin")),
+	).toBeNull();
 });
 
 test("separate drops accumulate into one batch", async ({ page }) => {
