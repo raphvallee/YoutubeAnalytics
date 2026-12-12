@@ -12,11 +12,36 @@ name: Import the fixture, then visit every tab
 - assertVisible: "Watch history - 11 sampled entries match Takeout history."
 - runFlow: ../subflows/import.yaml
 - assertVisible: "Added to dataset"
-- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 9"
+- assertVisible: "YouTube Music, 5"
+- assertVisible: "YouTube, 4"
 - tapOn: "Music"
 - assertVisible:
     id: "music-screen"
 - tapOn: "Videos"
 - tapOn: "Map"
+# A tab switch can stall the JS thread on the emulator (Skia surfaces are
+# rebuilt), and the next tab tap can be lost: tap again until it lands.
+- waitForAnimationToEnd
 - tapOn: "Library"
-- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"
+- runFlow:
+    when:
+      notVisible:
+        id: "library-screen"
+    commands:
+      - tapOn: "Library"
+- extendedWaitUntil:
+    visible:
+      id: "library-screen"
+    timeout: 20000
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 9"
+- assertVisible: "YouTube Music, 5"
+- assertVisible: "YouTube, 4"

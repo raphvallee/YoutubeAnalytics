@@ -12,7 +12,7 @@ fixtures="$here/../../../packages/core/src/test/fixtures"
 serial="${1:-${ANDROID_SERIAL:-emulator-5554}}"
 adb_cmd="${ADB:-adb}"
 dest=/sdcard/Download
-"$adb_cmd" -s "$serial" shell "rm -f $dest/e2e-*" >/dev/null
+"$adb_cmd" -s "$serial" shell "rm -rf $dest/e2e-*" >/dev/null
 for name in takeout-fixture.json takeout-fixture-second-export.json \
 	search-history-fixture.json liked-music-fixture.csv; do
 	"$adb_cmd" -s "$serial" push "$fixtures/$name" "$dest/e2e-$name" >/dev/null
@@ -27,7 +27,8 @@ for name in takeout-fixture.json takeout-fixture-second-export.json search-histo
 	"$adb_cmd" -s "$serial" push "$fixtures/$name" "$dest/e2e-$folder/watch-history.json" >/dev/null
 	i=$((i + 1))
 done
-# A Takeout-shaped zip built from the same fixtures (Python's zipfile).
+# A Takeout-shaped zip built from the same fixtures (Python's zipfile;
+# PYTHON overrides the interpreter, CI sets python3).
 tmp="$(cd "$(mktemp -d)" && (pwd -W 2>/dev/null || pwd))"
 mkdir -p "$tmp/Takeout/YouTube and YouTube Music/history" \
 	"$tmp/Takeout/YouTube and YouTube Music/playlists"
@@ -37,7 +38,7 @@ cp "$fixtures/search-history-fixture.json" \
 	"$tmp/Takeout/YouTube and YouTube Music/history/search-history.json"
 cp "$fixtures/liked-music-fixture.csv" \
 	"$tmp/Takeout/YouTube and YouTube Music/playlists/Liked music.csv"
-(cd "$tmp" && python -c "import shutil; shutil.make_archive('e2e-takeout', 'zip', '.', 'Takeout')")
+(cd "$tmp" && "${PYTHON:-python}" -c "import shutil; shutil.make_archive('e2e-takeout', 'zip', '.', 'Takeout')")
 "$adb_cmd" -s "$serial" push "$tmp/e2e-takeout.zip" "$dest/e2e-takeout.zip" >/dev/null
 rm -r "$tmp"
 "$adb_cmd" -s "$serial" shell content call --method scan_volume \

@@ -16,4 +16,6 @@ name: A playlist CSV in the batch is routed to likes
 - assertVisible: "CSV playlist - routed to likes."
 - runFlow: ../subflows/import.yaml
 - assertVisible: "Liked tracks added"
-- assertVisible: "Liked playlist, 2 liked tracks"
+- scrollUntilVisible:
+    element: "2 liked tracks stored."
+    direction: DOWN

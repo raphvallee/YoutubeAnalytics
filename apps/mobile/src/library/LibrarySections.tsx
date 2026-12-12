@@ -27,8 +27,13 @@ function formatDate(ts: number): string {
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
+	// One element for screen readers: "Total streams, 9".
 	return (
-		<View style={styles.stat}>
+		<View
+			style={styles.stat}
+			accessible
+			accessibilityLabel={`${label}, ${value}`}
+		>
 			<AppText variant="label" tone="muted">
 				{label}
 			</AppText>

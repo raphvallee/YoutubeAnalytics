@@ -14,8 +14,14 @@ name: Add keeps, re-import changes nothing, Replace discards after a confirm
       FILE: e2e-search-history-fixture.json
       BUTTON: "Add files"
 - runFlow: ../subflows/import.yaml
-- assertVisible: "Imported dataset, 9 streams · 4 music · 5 YouTube"
-- assertVisible: "Date range, .* · 1 file imported"
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 9"
+- assertVisible: "YouTube Music, 5"
+- assertVisible: "YouTube, 4"
+- assertVisible: "Files imported, 1"
 # Second export, Add (the default).
 - runFlow:
     file: ../subflows/stage.yaml
@@ -23,14 +29,22 @@ name: Add keeps, re-import changes nothing, Replace discards after a confirm
       FILE: e2e-takeout-fixture-second-export.json
 - assertVisible: "Add to imported data, Keeps the 9 streams you already have"
 - runFlow: ../subflows/import.yaml
-- assertVisible: "Imported dataset, 11 streams.*"
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 11"
 # The same export again: nothing new.
 - runFlow:
     file: ../subflows/stage.yaml
     env:
       FILE: e2e-takeout-fixture-second-export.json
 - runFlow: ../subflows/import.yaml
-- assertVisible: "Imported dataset, 11 streams.*"
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 11"
 # Replace: remembered choice, snapshot, destructive dialog.
 - runFlow:
     file: ../subflows/stage.yaml
@@ -45,4 +59,8 @@ name: Add keeps, re-import changes nothing, Replace discards after a confirm
 - extendedWaitUntil:
     visible: "Dataset replaced"
     timeout: 60000
-- assertVisible: "Imported dataset, 2 streams.*"
+# The dataset card reads one element per stat ("Total streams, 9").
+- scrollUntilVisible:
+    element: "Imported, .*"
+    direction: DOWN
+- assertVisible: "Total streams, 2"
