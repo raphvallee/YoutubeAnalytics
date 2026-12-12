@@ -2,6 +2,7 @@
 
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { frame, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { hapticChange } from "@/lib/haptics";
 import type { ModeSegmentsProps } from "./ModeSegments";
 
 export type { ModeSegmentsProps } from "./ModeSegments";
@@ -20,7 +21,10 @@ export function ModeSegments<T extends string>({
 		>
 			<Picker
 				selection={value}
-				onSelectionChange={(v) => onChange(v as T)}
+				onSelectionChange={(v) => {
+					if (v !== value) hapticChange();
+					onChange(v as T);
+				}}
 				modifiers={[
 					pickerStyle("segmented"),
 					fill

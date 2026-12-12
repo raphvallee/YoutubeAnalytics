@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet } from "react-native";
+import { hapticChange } from "@/lib/haptics";
 import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./AppText";
 
@@ -12,7 +13,13 @@ export type PillProps = {
 export function Pill({ label, selected = false, onPress }: PillProps) {
 	return (
 		<Pressable
-			onPress={onPress}
+			onPress={
+				onPress &&
+				(() => {
+					if (!selected) hapticChange();
+					onPress();
+				})
+			}
 			accessibilityRole="button"
 			accessibilityState={{ selected }}
 			style={({ pressed }) => [

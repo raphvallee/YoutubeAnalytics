@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
+import { hapticChange } from "@/lib/haptics";
 import { colors, fonts, radius, space } from "@/theme";
 import { AppText } from "./AppText";
 
@@ -49,7 +50,10 @@ export function SegmentedControl<T extends string>({
 						key={option.value}
 						testID={option.testID}
 						disabled={disabled}
-						onPress={() => onChange(option.value)}
+						onPress={() => {
+							if (!selected) hapticChange();
+							onChange(option.value);
+						}}
 						accessibilityRole="radio"
 						accessibilityState={{ checked: selected, disabled }}
 						style={({ pressed }) => [

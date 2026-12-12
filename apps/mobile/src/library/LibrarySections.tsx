@@ -14,6 +14,7 @@ import { Alert, StyleSheet, View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { hapticWarning } from "@/lib/haptics";
 import { formatCount } from "@/music/format";
 import { useDatasetStore } from "@/state/dataset";
 import { useSnapshotsStore } from "@/state/snapshots";
@@ -64,7 +65,8 @@ export function DatasetCard({
 			</Card>
 		);
 	}
-	const confirmClear = () =>
+	const confirmClear = () => {
+		hapticWarning();
 		Alert.alert(
 			"Delete the imported dataset?",
 			`${formatCount(meta.rowCount)} streams are removed from this phone. Likes, snapshots and artist origins stay. This cannot be undone.`,
@@ -83,6 +85,7 @@ export function DatasetCard({
 				},
 			],
 		);
+	};
 	return (
 		<Card title="Imported dataset" testID="dataset-card">
 			<View style={styles.stats}>

@@ -3,11 +3,11 @@
  * menu (Rename, Delete). iOS: `SnapshotRow.ios.tsx` adds swipe actions.
  */
 
-import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { View } from "react-native";
 import { ListRow } from "@/components/ListRow";
 import { Menu } from "@/components/Menu";
+import { hapticLongPress } from "@/lib/haptics";
 
 export interface SnapshotRowProps {
 	name: string;
@@ -34,9 +34,7 @@ export function SnapshotRow({
 				subtitle={subtitle}
 				last={last}
 				onLongPress={() => {
-					void Haptics.performAndroidHapticsAsync(
-						Haptics.AndroidHaptics.Long_Press,
-					).catch(() => {});
+					hapticLongPress();
 					setOpen(true);
 				}}
 				accessibilityLabel={`Snapshot ${name}, ${subtitle}. Long-press for rename and delete`}

@@ -12,6 +12,7 @@ import {
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
 import { StyleSheet } from "react-native";
+import { hapticChange } from "@/lib/haptics";
 import { colors } from "@/theme";
 
 export interface ModeSegmentsProps<T extends string> {
@@ -42,7 +43,10 @@ export function ModeSegments<T extends string>({
 					<SegmentedButton
 						key={o.value}
 						selected={o.value === value}
-						onClick={() => onChange(o.value)}
+						onClick={() => {
+							if (o.value !== value) hapticChange();
+							onChange(o.value);
+						}}
 						colors={{
 							activeContainerColor: colors.primary,
 							activeContentColor: colors.primaryForeground,

@@ -5,9 +5,9 @@
  */
 
 import { File } from "expo-file-system";
-import * as Haptics from "expo-haptics";
 import { Alert } from "react-native";
 import { callEngine } from "@/engine/runtime";
+import { hapticSuccess, hapticWarning } from "@/lib/haptics";
 import { fileByteSource, newId } from "@/lib/ports";
 import { useDatasetStore } from "@/state/dataset";
 import { useOriginsStore } from "@/state/origins";
@@ -19,6 +19,7 @@ import type { PickedFile } from "./sources";
 import { createImportStore } from "./store";
 
 function confirmReplace(rowCount: number): Promise<boolean> {
+	hapticWarning();
 	return new Promise((resolve) => {
 		Alert.alert(
 			"Replace the current dataset?",
@@ -67,11 +68,8 @@ export const useImportStore = createImportStore({
 		void getPrefs().then((prefs) => prefs.set(key, value));
 	},
 	feedback: (kind) => {
-		void Haptics.notificationAsync(
-			kind === "success"
-				? Haptics.NotificationFeedbackType.Success
-				: Haptics.NotificationFeedbackType.Warning,
-		).catch(() => {});
+		if (kind === "success") hapticSuccess();
+		else hapticWarning();
 	},
 	now: Date.now,
 });

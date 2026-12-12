@@ -7,13 +7,13 @@
 import type { ArtistDelta } from "@musalytics/core/analytics/compare";
 import type { TrackAgg } from "@musalytics/core/analytics/queries";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import { memo, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
 import { Menu, type MenuItem } from "@/components/Menu";
 import { Skeleton } from "@/components/Skeleton";
+import { hapticLongPress } from "@/lib/haptics";
 import { colors, space } from "@/theme";
 import { uiIcons } from "@/theme/uiIcons";
 import {
@@ -57,11 +57,7 @@ function WithMenu({
 	return (
 		<View>
 			{children(() => {
-				void (Platform.OS === "android"
-					? Haptics.performAndroidHapticsAsync(
-							Haptics.AndroidHaptics.Long_Press,
-						)
-					: Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+				hapticLongPress();
 				setOpen(true);
 			})}
 			<Menu

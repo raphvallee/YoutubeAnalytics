@@ -7,9 +7,7 @@
  * After release the tooltip stays pinned on the last bucket; a tap clears it.
  */
 
-import * as Haptics from "expo-haptics";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Platform } from "react-native";
 import {
 	Gesture,
 	type LegacyComposedGesture,
@@ -21,6 +19,7 @@ import {
 	useSharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { hapticSelection } from "@/lib/haptics";
 import { CaptureContext } from "@/share/CaptureContext";
 import { indexAtX } from "./geometry";
 
@@ -63,9 +62,7 @@ export function useScrub({ count, width, left, toIndex }: ScrubOptions): Scrub {
 		setIndex(next < 0 ? null : next);
 		if (next < 0) return;
 		// Android haptic constants on Android (§3.4), selection feedback on iOS.
-		void (Platform.OS === "android"
-			? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick)
-			: Haptics.selectionAsync());
+		hapticSelection();
 	}, []);
 
 	useAnimatedReaction(

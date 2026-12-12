@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
+import { hapticChange } from "@/lib/haptics";
 import { activeChip, type PresetKey, useFilterStore } from "@/state/filters";
 import { colors, fonts, radius, space } from "@/theme";
 
@@ -94,7 +95,10 @@ function Chip({
 	const android = Platform.OS === "android";
 	return (
 		<Pressable
-			onPress={onPress}
+			onPress={() => {
+				if (!selected) hapticChange();
+				onPress();
+			}}
 			accessibilityRole="tab"
 			accessibilityState={{ selected }}
 			testID={`chip-${label}`}
