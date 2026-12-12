@@ -122,9 +122,10 @@ jobs:
           fi
 
   # Biome already runs for the whole repo in `quality`. This job typechecks and
-  # tests the app on its own, then proves the Android debug build compiles.
+  # tests the app on its own, then builds the Android release APK for the
+  # Maestro job.
   mobile:
-    name: Mobile (tsc, Jest, Android build)
+    name: Mobile (tsc, Jest, Android release build)
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
@@ -183,10 +184,77 @@ jobs:
       - name: Prebuild Android project
         run: bunx expo prebuild --platform android --no-install
 
-      # One ABI keeps CI fast; the debug APK is not distributed.
-      - name: Assemble debug APK
+      # One ABI keeps CI fast. A release build embeds the JS bundle, so the
+      # Maestro job below runs it without Metro. Expo's template signs release
+      # with the debug keystore; the APK is not distributed.
+      - name: Assemble release APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-release-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+
+  # The Maestro flows (apps/mobile/maestro, ports of the Playwright import
+  # specs) on an Android emulator, against the release APK built above.
+  mobile-e2e:
+    name: Mobile E2E (Maestro, Android emulator)
+    needs: mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_VERSION: "2.13.0"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download release APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-release-apk
+          path: apk
+
+      # Hardware acceleration for the emulator on the Linux runner.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # Each `script` line runs on its own, so the whole run is one line.
+      - name: Run Maestro flows
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PYTHON: python3
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          disable-animations: true
+          script: adb install -r apk/app-release.apk && bash apps/mobile/maestro/push-fixtures.sh emulator-5554 && maestro test apps/mobile/maestro --format junit --output maestro-report.xml --debug-output maestro-debug
+
+      - name: Upload Maestro output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-output
+          path: |
+            maestro-report.xml
+            maestro-debug
+          retention-days: 7
 
   # Keeps iOS compiling while development happens on Windows (§0.9). No signing,
   # no Apple account: a Simulator build only.

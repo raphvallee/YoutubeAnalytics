@@ -1,0 +1,87 @@
+name: Mobile nightly (iOS)
+
+# iOS Maestro smoke on a macOS runner (docs/MOBILE.md §8). Nightly rather than
+# per PR: macOS minutes are expensive and iOS is not developed day to day
+# (§0.9). Untested stub until a Mac or a first scheduled run validates it: the
+# import flows drive the Android picker (DocumentsUI), so only the flows that
+# do not open a picker run here.
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios-e2e:
+    name: iOS Simulator release build + Maestro
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      MAESTRO_VERSION: "2.13.0"
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        working-directory: .
+        run: bun install --frozen-lockfile
+
+      - name: Prebuild iOS project
+        run: bunx expo prebuild --platform ios
+
+      # Release embeds the JS bundle, so no Metro. No signing for a Simulator
+      # build, so no Apple account.
+      - name: Build for iOS Simulator (Release)
+        working-directory: apps/mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace Musalytics.xcworkspace \
+            -scheme Musalytics \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tail -n 200
+
+      - name: Boot a Simulator and install the app
+        run: |
+          device_type=$(xcrun simctl list devicetypes -j \
+            | jq -r '[.devicetypes[] | select(.name | startswith("iPhone"))] | last | .identifier')
+          runtime=$(xcrun simctl list runtimes -j \
+            | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | last | .identifier')
+          udid=$(xcrun simctl create ci "$device_type" "$runtime")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" ios/build/Build/Products/Release-iphonesimulator/Musalytics.app
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run Maestro flows
+        run: |
+          maestro --device "$SIM_UDID" test \
+            maestro/flows/01-empty-state.yaml \
+            --format junit --output maestro-report.xml --debug-output maestro-debug
+
+      - name: Upload Maestro output
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: maestro-ios-output
+          path: |
+            apps/mobile/maestro-report.xml
+            apps/mobile/maestro-debug
+          retention-days: 7
