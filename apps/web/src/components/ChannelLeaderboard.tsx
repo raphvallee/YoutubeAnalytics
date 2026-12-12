@@ -1,6 +1,12 @@
 import type { ChannelAgg } from "@musalytics/core/analytics/youtube";
-import { memo } from "react";
+import { memo, useMemo, useState } from "react";
+import {
+	LeaderRow,
+	LeaderRowsSkeleton,
+	SortSelect,
+} from "@/components/LeaderRows";
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 /** YouTube channel leaderboard with share bars and first-watch dates. */
 export const ChannelLeaderboard = memo(function ChannelLeaderboard({
@@ -19,6 +25,17 @@ export const ChannelLeaderboard = memo(function ChannelLeaderboard({
 	loading?: boolean;
 }) {
 	const max = channels[0]?.plays ?? 0;
+	const isPhone = useIsPhone();
+
+	if (isPhone) {
+		return (
+			<ChannelRows
+				channels={channels}
+				unattributed={unattributed}
+				loading={loading}
+			/>
+		);
+	}
 
 	if (loading) {
 		return (
@@ -159,5 +176,76 @@ function UnattributedNote({ unattributed }: { unattributed: number }) {
 			this range not ranked - Takeout recorded no channel for{" "}
 			{unattributed === 1 ? "it" : "them"}.
 		</p>
+	);
+}
+
+type ChannelSort = "plays" | "first" | "name";
+
+/** Phone layout: list rows with a "Sort by" menu (MOBILE.md §3.4). */
+function ChannelRows({
+	channels,
+	unattributed,
+	loading,
+}: {
+	channels: ChannelAgg[];
+	unattributed: number;
+	loading: boolean;
+}) {
+	const [sort, setSort] = useState<ChannelSort>("plays");
+	const rows = useMemo(() => {
+		const ranked = channels.map((c, i) => ({ c, rank: i + 1 }));
+		if (sort === "first") {
+			ranked.sort(
+				(x, y) =>
+					(x.c.firstWatch ?? Number.POSITIVE_INFINITY) -
+						(y.c.firstWatch ?? Number.POSITIVE_INFINITY) || x.rank - y.rank,
+			);
+		} else if (sort === "name") {
+			ranked.sort((x, y) => x.c.channel.localeCompare(y.c.channel));
+		}
+		return ranked;
+	}, [channels, sort]);
+
+	if (loading) return <LeaderRowsSkeleton />;
+	if (channels.length === 0) {
+		return (
+			<div>
+				<p className="py-8 text-center text-sm text-muted-foreground">
+					No YouTube views in this range.
+				</p>
+				<UnattributedNote unattributed={unattributed} />
+			</div>
+		);
+	}
+	const max = channels[0]?.plays ?? 0;
+	return (
+		<div className="max-h-full overflow-auto">
+			<SortSelect
+				value={sort}
+				options={[
+					{ key: "plays", label: "Views" },
+					{ key: "first", label: "First watch" },
+					{ key: "name", label: "Name" },
+				]}
+				onChange={setSort}
+			/>
+			<ul>
+				{rows.map(({ c, rank }) => (
+					<LeaderRow
+						key={c.channelId ?? c.channel}
+						rank={rank}
+						title={c.channel}
+						subtitle={
+							c.firstWatch
+								? `First watch ${new Date(c.firstWatch).toLocaleDateString()}`
+								: undefined
+						}
+						value={c.plays.toLocaleString()}
+						share={max > 0 ? c.plays / max : 0}
+					/>
+				))}
+			</ul>
+			<UnattributedNote unattributed={unattributed} />
+		</div>
 	);
 }

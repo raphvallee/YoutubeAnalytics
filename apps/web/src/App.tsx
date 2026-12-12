@@ -1,3 +1,4 @@
+import { Globe, Music, Tv, Upload } from "lucide-react";
 import { useEffect } from "react";
 import { Navigate, NavLink, Route, Routes } from "react-router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -25,10 +26,10 @@ function GitHubMark({ className }: { className?: string }) {
 }
 
 const NAV_ITEMS = [
-	{ to: "/music", label: "Music" },
-	{ to: "/video", label: "Videos" },
-	{ to: "/map", label: "World Map" },
-	{ to: "/import", label: "Import" },
+	{ to: "/music", label: "Music", short: "Music", Icon: Music },
+	{ to: "/video", label: "Videos", short: "Videos", Icon: Tv },
+	{ to: "/map", label: "World Map", short: "Map", Icon: Globe },
+	{ to: "/import", label: "Import", short: "Import", Icon: Upload },
 ];
 
 export default function App() {
@@ -57,9 +58,11 @@ export default function App() {
 			{/* h-screen + sticky keeps the sidebar one viewport tall even when
 			    main scrolls long, so mt-auto pins the repo link to the visible
 			    bottom instead of the bottom of the whole page. */}
+			{/* Desktop sidebar. Under 640px it gives way to the bottom tab bar
+			    below (docs/MOBILE.md §0.7). */}
 			<nav
 				aria-label="Main navigation"
-				className="sticky top-0 flex h-screen w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r p-4"
+				className="sticky top-0 hidden h-screen w-48 shrink-0 flex-col gap-1 overflow-y-auto border-r p-4 sm:flex"
 			>
 				<span className="mb-4 text-sm font-semibold tracking-tight">
 					Musalytics
@@ -89,7 +92,9 @@ export default function App() {
 				</a>
 			</nav>
 			<main className="min-w-0 flex-1">
-				<div className="p-6">
+				{/* Phone: room at the bottom for the fixed tab bar and the home
+				    indicator. */}
+				<div className="p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:p-6">
 					<ErrorBoundary>
 						<Routes>
 							<Route path="/" element={<Navigate to="/music" replace />} />
@@ -102,6 +107,23 @@ export default function App() {
 					</ErrorBoundary>
 				</div>
 			</main>
+			<nav
+				aria-label="Tabs"
+				className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+			>
+				{NAV_ITEMS.map(({ to, short, Icon }) => (
+					<NavLink
+						key={to}
+						to={to}
+						className="group flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-xs text-muted-foreground aria-[current=page]:text-foreground"
+					>
+						<span className="flex h-7 w-14 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-secondary">
+							<Icon className="size-5" aria-hidden="true" />
+						</span>
+						{short}
+					</NavLink>
+				))}
+			</nav>
 		</div>
 	);
 }

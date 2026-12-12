@@ -1,8 +1,14 @@
 import type { ArtistDelta } from "@musalytics/core/analytics/compare";
 import { type ArtistAgg, estSeconds } from "@musalytics/core/analytics/queries";
 import { formatDuration } from "@musalytics/core/lib/format";
-import { memo } from "react";
+import { memo, useMemo, useState } from "react";
+import {
+	LeaderRow,
+	LeaderRowsSkeleton,
+	SortSelect,
+} from "@/components/LeaderRows";
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 /**
  * Ranked favorite artists. Row click opens the artist profile drawer.
@@ -27,6 +33,19 @@ export const ArtistLeaderboard = memo(function ArtistLeaderboard({
 	loading?: boolean;
 }) {
 	const max = artists[0]?.plays ?? 0;
+	const isPhone = useIsPhone();
+
+	if (isPhone) {
+		return (
+			<ArtistRows
+				artists={artists}
+				onSelect={onSelect}
+				likesByArtist={likesByArtist}
+				deltas={deltas}
+				loading={loading}
+			/>
+		);
+	}
 
 	if (loading) {
 		return (
@@ -179,4 +198,119 @@ function DeltaCell({ delta }: { delta: ArtistDelta | undefined }) {
 			{up ? "▲" : "▼"} {Math.abs(pct)}%
 		</td>
 	);
+}
+
+type ArtistSort = "plays" | "likes" | "delta" | "name";
+
+/** Sort key for "Change vs snapshot": new artists first, then by change. */
+function deltaRank(d: ArtistDelta | undefined): number {
+	if (!d) return Number.NEGATIVE_INFINITY;
+	return d.pct === null ? Number.POSITIVE_INFINITY : d.pct;
+}
+
+/** Phone layout: list rows with a "Sort by" menu (MOBILE.md §3.4). */
+function ArtistRows({
+	artists,
+	onSelect,
+	likesByArtist,
+	deltas,
+	loading,
+}: {
+	artists: ArtistAgg[];
+	onSelect: (artistKey: string, artist: string) => void;
+	likesByArtist?: Map<string, number>;
+	deltas?: Map<string, ArtistDelta>;
+	loading: boolean;
+}) {
+	const [sort, setSort] = useState<ArtistSort>("plays");
+	const options: Array<{ key: ArtistSort; label: string }> = [
+		{ key: "plays", label: "Plays" },
+	];
+	if (likesByArtist) options.push({ key: "likes", label: "Likes" });
+	if (deltas) options.push({ key: "delta", label: "Change vs snapshot" });
+	options.push({ key: "name", label: "Name" });
+	const active = options.some((o) => o.key === sort) ? sort : "plays";
+
+	// Ranks stay the plays ranks whatever the order, as in the app.
+	const rows = useMemo(() => {
+		const ranked = artists.map((a, i) => ({ a, rank: i + 1 }));
+		if (active === "likes") {
+			ranked.sort(
+				(x, y) =>
+					(likesByArtist?.get(y.a.artistKey) ?? 0) -
+						(likesByArtist?.get(x.a.artistKey) ?? 0) || x.rank - y.rank,
+			);
+		} else if (active === "delta") {
+			ranked.sort(
+				(x, y) =>
+					deltaRank(deltas?.get(y.a.artistKey)) -
+						deltaRank(deltas?.get(x.a.artistKey)) || x.rank - y.rank,
+			);
+		} else if (active === "name") {
+			ranked.sort((x, y) => x.a.artist.localeCompare(y.a.artist));
+		}
+		return ranked;
+	}, [artists, active, likesByArtist, deltas]);
+
+	if (loading) return <LeaderRowsSkeleton />;
+	if (artists.length === 0) {
+		return (
+			<p className="py-8 text-center text-sm text-muted-foreground">
+				No attributed music streams in this range.
+			</p>
+		);
+	}
+	const max = artists[0]?.plays ?? 0;
+	return (
+		<div className="max-h-full overflow-auto">
+			<SortSelect value={active} options={options} onChange={setSort} />
+			<ul>
+				{rows.map(({ a, rank }) => {
+					const likes = likesByArtist?.get(a.artistKey);
+					const delta = deltas ? deltaText(deltas.get(a.artistKey)) : null;
+					return (
+						<LeaderRow
+							key={a.artistKey}
+							rank={rank}
+							title={a.artist}
+							subtitle={[
+								`est. ${formatDuration(estSeconds(a.plays))}`,
+								likes !== undefined
+									? `${likes.toLocaleString()} ${likes === 1 ? "like" : "likes"}`
+									: null,
+							]
+								.filter(Boolean)
+								.join(" · ")}
+							value={a.plays.toLocaleString()}
+							share={max > 0 ? a.plays / max : 0}
+							label={`Open ${a.artist} profile, ${a.plays} plays`}
+							onOpen={() => onSelect(a.artistKey, a.artist)}
+							trailing={
+								delta && (
+									<span
+										className={`w-12 shrink-0 text-right font-mono text-xs tabular-nums ${delta.cls}`}
+									>
+										{delta.text}
+									</span>
+								)
+							}
+						/>
+					);
+				})}
+			</ul>
+		</div>
+	);
+}
+
+/** Same glyphs and colors as the desktop `DeltaCell`. */
+function deltaText(delta: ArtistDelta | undefined): {
+	text: string;
+	cls: string;
+} {
+	if (!delta) return { text: "-", cls: "text-muted-foreground" };
+	if (delta.pct === null) return { text: "new", cls: "text-muted-foreground" };
+	const pct = Math.round(delta.pct * 100);
+	return pct >= 0
+		? { text: `▲ ${pct}%`, cls: "text-[#0ca30c]" }
+		: { text: `▼ ${Math.abs(pct)}%`, cls: "text-[#e66767]" };
 }
