@@ -1,8 +1,4 @@
-import {
-	HOUR_BARS_LABEL,
-	viewingTrendLabel,
-	WEEKDAY_BARS_LABEL,
-} from "@musalytics/core/lib/chartLabels";
+import { autoBucket } from "@musalytics/core/analytics/buckets";
 /**
  * The Videos tab (docs/MOBILE.md §6.3), mirroring the web `VideoView`: the
  * same `videoDashboard` request, the same cards in the same order, in the
@@ -10,12 +6,16 @@ import {
  * `useAnalytics`; this component only filters the at-most-25 channel rows and
  * shapes the 24 + 7 histogram values for the bars.
  */
-
-import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import {
+	HOUR_BARS_LABEL,
+	viewingTrendLabel,
+	WEEKDAY_BARS_LABEL,
+} from "@musalytics/core/lib/chartLabels";
 import { Stack } from "expo-router";
 import { useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+
 import { BarsChart } from "@/charts/BarsChart";
 import { HeatmapCalendar } from "@/charts/HeatmapCalendar";
 import { TrendLineChart } from "@/charts/TrendLineChart";
@@ -36,6 +36,7 @@ import { useDatasetStore } from "@/state/dataset";
 import { useFilterStore, useResolvedRange } from "@/state/filters";
 import { colors, space } from "@/theme";
 import { uiIcons } from "@/theme/uiIcons";
+
 import {
 	emptyViewsMessage,
 	firstWatchLine,

@@ -7,10 +7,12 @@
 import { chart } from "@musalytics/tokens";
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
 import { Menu } from "@/components/Menu";
 import { colors, space } from "@/theme";
+
 import type { ViewHandle } from "./captureImage";
 import {
 	CaptureContext,

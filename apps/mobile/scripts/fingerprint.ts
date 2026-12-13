@@ -12,6 +12,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+
 import { createFingerprintAsync } from "@expo/fingerprint";
 
 const projectRoot = resolve(import.meta.dir, "..");

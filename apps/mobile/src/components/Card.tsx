@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View, type ViewProps } from "react-native";
+
 import { colors, radius, space } from "@/theme";
+
 import { AppText } from "./AppText";
 
 export type CardProps = ViewProps & {

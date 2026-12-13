@@ -5,6 +5,7 @@
  */
 
 import { encodeUtf8 } from "@musalytics/core/text/utf8";
+
 import example from "../../../web/public/dev/example-watch-history.json";
 
 /** The example as file bytes, ready for the import pipeline. */

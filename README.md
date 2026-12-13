@@ -24,10 +24,10 @@ All data is stored locally in IndexedDB. Nothing is uploaded anywhere by default
 ## Quick start
 
 1. Go to <https://takeout.google.com/>, to get all your youtube data.
-    1. Deselect all, select only "YouTube & YouTube Music".
-    2. Click on "Multiple Formats", scroll down, go to "history" and select "JSON", click OK
-    3. Click on "All YouTube data included" and deselect all except "history", click OK
-    4. Click on Next and download your data once it is ready
+   1. Deselect all, select only "YouTube & YouTube Music".
+   2. Click on "Multiple Formats", scroll down, go to "history" and select "JSON", click OK
+   3. Click on "All YouTube data included" and deselect all except "history", click OK
+   4. Click on Next and download your data once it is ready
 2. Open the app at <https://raphvallee.github.io/YoutubeAnalytics/> (or run it locally - see below).
 3. Drag & drop (or click to browse) your Takeout files on the **Import** page. Filenames do not matter: each file is identified by its contents, so a whole folder can go in at once. Files that are not watch history (search history, subscriptions) are reported and skipped; playlist exports are routed to likes.
 4. Keep dropping files if you have more exports - each drop **adds to the same batch** instead of starting over, so you can assemble one import across several drags. Any file can be pulled back out with the `×` on its row. If several files share a name (every export contains a `watch-history.json`), the list numbers them by position - `watch-history.json`, `watch-history-2.json`, `watch-history-3.json` - and drops any file whose contents are identical to one already in the batch.
@@ -101,9 +101,9 @@ The real export has several quirks that this parser accounts for:
 
 By default the app is fully offline. One user-approved network feature exists behind a toggle:
 
-| Feature | Default | What it does |
-| --- | --- | --- |
-| **Artist-origin lookup** | **On** | MusicBrainz artist search + Open-Meteo geocoding for the world map; auto-starts as soon as a dataset is loaded, whatever page you're on; toggle on the Import page |
+| Feature                  | Default | What it does                                                                                                                                                       |
+| ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Artist-origin lookup** | **On**  | MusicBrainz artist search + Open-Meteo geocoding for the world map; auto-starts as soon as a dataset is loaded, whatever page you're on; toggle on the Import page |
 
 Every response is cached in IndexedDB with a 6-month refresh window, so ordinary use (reload, re-import, revisit) spends no requests. No other network calls are made.
 
@@ -131,4 +131,4 @@ docs/            BLUEPRINT.md (web design doc), MOBILE.md (mobile plan), mockups
 
 ---
 
-*Built with [Vite](https://vitejs.dev), [Dexie](https://dexie.org), [Recharts](https://recharts.org)*
+_Built with [Vite](https://vitejs.dev), [Dexie](https://dexie.org), [Recharts](https://recharts.org)_

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+
 import { colors, maxContentWidth, space } from "@/theme";
 
 export type ScreenProps = {

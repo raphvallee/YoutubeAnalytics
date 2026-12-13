@@ -4,6 +4,7 @@
  */
 
 import { openDatabaseAsync, type SQLiteDatabase } from "expo-sqlite";
+
 import { scrubRestoredLibrary } from "./backup";
 import { restoreFromBackupIfNeeded } from "./backupNative";
 import { migrate } from "./schema";

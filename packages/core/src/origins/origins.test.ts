@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import type { GeoHit } from "../lib/geocode";
 import type { MbArtistHit } from "../lib/mbArtist";
 import type { ArtistOrigin, StreamRecord } from "../model/types";

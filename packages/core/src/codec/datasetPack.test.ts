@@ -1,6 +1,7 @@
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { describe, expect, it } from "vitest";
+
 import { sha1HexSync } from "../hash/sha1";
 import type { StreamRecord } from "../model/types";
 import {

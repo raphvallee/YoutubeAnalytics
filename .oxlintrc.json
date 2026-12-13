@@ -1,0 +1,39 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": [
+		"eslint",
+		"typescript",
+		"unicorn",
+		"oxc",
+		"react",
+		"jsx-a11y",
+		"import"
+	],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"unicorn/no-new-array": "off",
+		"jsx-a11y/prefer-tag-over-role": "off",
+		"jsx-a11y/control-has-associated-label": "off",
+		"react/immutability": "off",
+		"react/purity": "off",
+		"react/set-state-in-effect": "off",
+		"react/use-memo": "off"
+	},
+	"overrides": [
+		{
+			"files": ["apps/mobile/**"],
+			"rules": {
+				"jsx-a11y/no-autofocus": "off"
+			}
+		}
+	],
+	"ignorePatterns": [
+		"apps/web/public/**",
+		"apps/mobile/ios/**",
+		"apps/mobile/android/**",
+		"**/.expo/**",
+		"**/*.generated.ts"
+	]
+}

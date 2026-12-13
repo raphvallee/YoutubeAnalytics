@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { createUtf8Decoder, encodeUtf8, PureUtf8Decoder } from "./utf8";
 
 // Core compiles without the DOM lib; the test runner (Node) has both classes.

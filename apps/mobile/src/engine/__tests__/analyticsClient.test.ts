@@ -1,5 +1,6 @@
 import type { AnalyticsRequest } from "@musalytics/core/analytics/protocol";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
+
 import { CACHE_LIMIT, createAnalyticsClient } from "../analyticsClient";
 import { useAnalytics } from "../useAnalytics";
 import type { EngineCall } from "../worker/engineCore";

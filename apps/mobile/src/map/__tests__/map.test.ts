@@ -3,6 +3,7 @@ import {
 	zoomAtPoint as coreZoom,
 } from "@musalytics/core/lib/mapZoom";
 import type { ArtistOrigin } from "@musalytics/core/model/types";
+
 import {
 	clampView,
 	countryShapes,

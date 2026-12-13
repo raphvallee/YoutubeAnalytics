@@ -5,13 +5,14 @@ import { compareTrendLabel } from "@musalytics/core/lib/chartLabels";
 import { formatDuration } from "@musalytics/core/lib/format";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+
 import { ArtistDrawer } from "@/components/ArtistDrawer";
 import { ArtistLeaderboard } from "@/components/ArtistLeaderboard";
 import { ChartCard } from "@/components/ChartCard";
-import { ComparePicker } from "@/components/ComparePicker";
 import { ArtistAffinityChart } from "@/components/charts/ArtistAffinityChart";
 import { StackedErasChart } from "@/components/charts/StackedErasChart";
 import { TrendLineChart } from "@/components/charts/TrendLineChart";
+import { ComparePicker } from "@/components/ComparePicker";
 import { LoadingDataset } from "@/components/LoadingDataset";
 import { SkeletonText } from "@/components/SkeletonText";
 import { RangeLabel, TimeFilterToolbar } from "@/components/TimeFilterToolbar";

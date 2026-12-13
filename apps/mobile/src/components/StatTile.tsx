@@ -1,5 +1,7 @@
 import { StyleSheet, View } from "react-native";
+
 import { colors, radius, space } from "@/theme";
+
 import { AppText } from "./AppText";
 
 export type StatTileProps = {

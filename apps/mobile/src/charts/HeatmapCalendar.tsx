@@ -26,9 +26,11 @@ import {
 	View,
 } from "react-native";
 import { Canvas, Path, Skia, type SkPath } from "react-native-skia";
+
 import { AppText } from "@/components/AppText";
 import { colors, fonts, palette, space } from "@/theme";
 import { calendarSummary, dayTip } from "@/videos/format";
+
 import {
 	CALENDAR_HEIGHT,
 	type CalendarLayout,
@@ -110,7 +112,7 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 	};
 
 	// A new range is a new calendar: drop a selection that may not exist in it.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reset on calendar change
+	// oxlint-disable-next-line react/exhaustive-deps -- reset on calendar change
 	useEffect(() => setSelected(null), [calendar]);
 
 	if (calendar.months.length === 0) {
@@ -160,7 +162,7 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 				<View style={styles.weekdays} pointerEvents="none">
 					{WEEKDAY_LABELS.map((label, i) => (
 						<AppText
-							// biome-ignore lint/suspicious/noArrayIndexKey: fixed 7 rows
+							// oxlint-disable-next-line react/no-array-index-key -- fixed 7 rows
 							key={i}
 							variant="caption"
 							style={styles.weekday}
@@ -186,7 +188,7 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 								// By position, not by first month: a new range then reuses
 								// the native canvases instead of creating new GPU surfaces,
 								// which cost hundreds of ms each on the emulator (§13).
-								// biome-ignore lint/suspicious/noArrayIndexKey: canvas reuse
+								// oxlint-disable-next-line react/no-array-index-key -- canvas reuse
 								key={index}
 								onPress={onPress(chunk)}
 								style={[styles.chunk, { left: chunk.x, width: chunk.width }]}
@@ -195,7 +197,7 @@ export const HeatmapCalendar = memo(function HeatmapCalendar({
 									<Canvas style={StyleSheet.absoluteFill}>
 										{chunk.paths.map((path, level) => (
 											<Path
-												// biome-ignore lint/suspicious/noArrayIndexKey: one path per heat level
+												// oxlint-disable-next-line react/no-array-index-key -- one path per heat level
 												key={level}
 												path={path}
 												color={LEVEL_COLORS[level]}

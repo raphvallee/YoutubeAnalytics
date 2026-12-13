@@ -6,10 +6,12 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
 import { Menu } from "@/components/Menu";
 import { colors, space } from "@/theme";
+
 import type { SnapshotRowProps } from "./SnapshotRow";
 
 export type { SnapshotRowProps } from "./SnapshotRow";

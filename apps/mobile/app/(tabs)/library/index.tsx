@@ -3,6 +3,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { Stack, useRouter } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
+
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -47,14 +48,12 @@ async function pick(type: string | string[], multiple: boolean) {
 		copyToCacheDirectory: Platform.OS === "ios",
 	});
 	if (result.canceled) return [];
-	return result.assets.map(
-		(a): PickedFile => ({
-			uri: a.uri,
-			name: a.name,
-			size: a.size ?? null,
-			lastModified: a.lastModified ?? null,
-		}),
-	);
+	return result.assets.map((a): PickedFile => ({
+		uri: a.uri,
+		name: a.name,
+		size: a.size ?? null,
+		lastModified: a.lastModified ?? null,
+	}));
 }
 
 /**

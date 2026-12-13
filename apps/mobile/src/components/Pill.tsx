@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet } from "react-native";
+
 import { hapticChange } from "@/lib/haptics";
 import { colors, fonts, radius, space } from "@/theme";
+
 import { AppText } from "./AppText";
 
 export type PillProps = {

@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { AppText } from "@/components/AppText";
 import { Button } from "@/components/Button";
 import { defaultSnapshotName } from "@/library/library";

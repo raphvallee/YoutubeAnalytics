@@ -15,6 +15,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+
 import { type ConfigPlugin, withFinalizedMod } from "expo/config-plugins";
 
 export const ON_THIS_DAY_INFO = "on_this_day_info.xml";

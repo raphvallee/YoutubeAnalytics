@@ -11,9 +11,8 @@ import { SHARE_TARGET_ENABLED } from "@/constants/features";
 import { isFileUri, useIncomingFiles } from "@/import/incoming";
 
 async function sharedFileUris(): Promise<string[]> {
-	const { getResolvedSharedPayloadsAsync, clearSharedPayloads } = await import(
-		"expo-sharing"
-	);
+	const { getResolvedSharedPayloadsAsync, clearSharedPayloads } =
+		await import("expo-sharing");
 	const payloads = await getResolvedSharedPayloadsAsync();
 	clearSharedPayloads();
 	return payloads.flatMap((p) =>

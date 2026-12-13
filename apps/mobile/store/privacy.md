@@ -50,10 +50,10 @@ that receives them. Caveats:
 
 ## Google Play: Data safety
 
-| Question | Answer |
-| --- | --- |
-| Does your app collect or share any of the required user data types? | **No** |
-| Is all of the user data collected by your app encrypted in transit? | Not applicable (no data collected); all network requests are HTTPS |
+| Question                                                              | Answer                                                                                                    |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Does your app collect or share any of the required user data types?   | **No**                                                                                                    |
+| Is all of the user data collected by your app encrypted in transit?   | Not applicable (no data collected); all network requests are HTTPS                                        |
 | Do you provide a way for users to request that their data is deleted? | Not applicable (no data collected); Library > Clear data and uninstalling delete everything on the device |
 
 Notes for the form:

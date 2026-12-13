@@ -14,6 +14,7 @@
  */
 
 import { Inflate } from "fflate";
+
 import type { ByteSource } from "../ports";
 import { decodeUtf8 } from "../text/utf8";
 

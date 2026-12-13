@@ -16,8 +16,10 @@ import type {
 } from "@musalytics/core/model/types";
 import { encodeUtf8 } from "@musalytics/core/text/utf8";
 import { zipSync } from "fflate";
+
 import type { EncodedPack } from "@/engine/worker/engineCore";
 import { engineCall } from "@/engine/worker/engineCore";
+
 import { memoryByteSource, pumpRange } from "../pump";
 import { classifySource, type ImportDeps, type PickedFile } from "../sources";
 import { createImportStore, IMPORT_MODE_KEY, type ImportEnv } from "../store";

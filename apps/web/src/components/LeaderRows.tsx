@@ -1,5 +1,6 @@
 import { ArrowUpDown } from "lucide-react";
 import type { ReactNode } from "react";
+
 import { SKELETON_ROW_WIDTHS, SkeletonBar } from "@/components/SkeletonText";
 
 /**

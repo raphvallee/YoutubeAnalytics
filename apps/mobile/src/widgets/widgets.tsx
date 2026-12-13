@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: widget rows and grid cells are positional (rank, week, weekday) and never reorder within one render.
+/* oxlint-disable react/no-array-index-key -- widget rows and grid cells are positional (rank, week, weekday) and never reorder within one render. */
 
 /**
  * Home-screen widgets, Android (docs/MOBILE.md §6.8): Jetpack Glance through
@@ -33,6 +33,7 @@ import {
 	width,
 } from "@expo/ui/jetpack-compose/modifiers";
 import { createWidget } from "expo-widgets";
+
 import {
 	type CalendarWidgetData,
 	EMPTY_CALENDAR,

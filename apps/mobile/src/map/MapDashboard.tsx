@@ -8,10 +8,10 @@
  */
 
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
-
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+
 import { AppText } from "@/components/AppText";
 import { ModeSegments } from "@/components/ModeSegments";
 import { Screen } from "@/components/Screen";
@@ -21,6 +21,7 @@ import { RowsSkeleton } from "@/music/Leaderboards";
 import { ShareableCard } from "@/share/ShareableCard";
 import { useOriginsStore } from "@/state/origins";
 import { colors, fonts, palette, radius, space } from "@/theme";
+
 import { OriginsDisabled } from "./OriginsDisabled";
 import {
 	type MapMode,

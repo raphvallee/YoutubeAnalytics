@@ -11,6 +11,7 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
+
 import { ChartTooltip } from "./ChartTooltip";
 
 const AXIS_STYLE = { fontSize: 11, fill: "#898781" } as const;

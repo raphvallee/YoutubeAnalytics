@@ -8,6 +8,7 @@ import type { Feature, Geometry } from "geojson";
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import topologyJson from "world-atlas/countries-110m.json";
+
 import { ISO_COUNTRIES } from "./iso";
 
 const topology = topologyJson as unknown as Topology;

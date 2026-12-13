@@ -21,4 +21,4 @@ name: Example data loads, then a history-free batch is refused
     visible:
       id: "import-error"
     timeout: 30000
-- assertVisible: '(?s)No watch-history rows found. Nothing was imported..*'
+- assertVisible: "(?s)No watch-history rows found. Nothing was imported..*"

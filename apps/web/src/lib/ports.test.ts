@@ -1,5 +1,6 @@
 import { sha1HexNoble } from "@musalytics/core/hash/sha1";
 import { describe, expect, it } from "vitest";
+
 import { blobByteSource, sha1Hex } from "./ports";
 
 describe("web ports", () => {

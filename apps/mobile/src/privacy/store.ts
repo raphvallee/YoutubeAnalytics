@@ -14,7 +14,9 @@ import * as LocalAuthentication from "expo-local-authentication";
 import * as ScreenCapture from "expo-screen-capture";
 import { AppState, Platform } from "react-native";
 import { create } from "zustand";
+
 import { getPrefs } from "@/state/prefs";
+
 import { lockedOnLaunch, lockOnResume } from "./lock";
 
 export const BIOMETRIC_LOCK_KEY = "biometric-lock";

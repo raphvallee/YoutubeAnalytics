@@ -24,6 +24,7 @@ import type {
 	ResultFor,
 } from "@musalytics/core/analytics/protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
 import {
 	analyticsGeneration,
 	runAnalytics,

@@ -12,6 +12,7 @@ import {
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
 import { StyleSheet } from "react-native";
+
 import { hapticChange } from "@/lib/haptics";
 import { colors } from "@/theme";
 

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";
+
 import { colors, fonts, radius, space } from "@/theme";
+
 import { AppText } from "./AppText";
 
 export type ButtonProps = {

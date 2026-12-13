@@ -1,6 +1,7 @@
 import type { Stack } from "expo-router";
 import type { ComponentProps } from "react";
 import { Platform } from "react-native";
+
 import { colors, fonts } from "@/theme";
 
 type StackOptions = NonNullable<ComponentProps<typeof Stack.Screen>["options"]>;

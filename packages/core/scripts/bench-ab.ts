@@ -181,7 +181,6 @@ const likes = records
 	}));
 
 const range: Range = { from: START, to: NOW };
-const year: Range = { from: Date.UTC(2025, 0, 1), to: Date.UTC(2025, 11, 31) };
 
 const rows: { name: string; base: number; cur: number }[] = [];
 

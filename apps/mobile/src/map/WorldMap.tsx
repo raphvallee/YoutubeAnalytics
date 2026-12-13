@@ -11,7 +11,6 @@ import { worldMapLabel } from "@musalytics/core/lib/chartLabels";
  * run on the UI thread; a tap is hit-tested on the JS thread against at most a
  * few thousand places.
  */
-
 import {
 	HEAT_RAMP,
 	heatIntensities,
@@ -40,10 +39,12 @@ import {
 	type SkPicture,
 } from "react-native-skia";
 import { scheduleOnRN } from "react-native-worklets";
+
 import { AppText } from "@/components/AppText";
 import { Icon } from "@/components/Icon";
 import { formatCount } from "@/music/format";
 import { colors, radius, space } from "@/theme";
+
 import {
 	clampView,
 	countryShapes,

@@ -6,8 +6,10 @@ import {
 	type LegacyComposedGesture,
 } from "react-native-gesture-handler";
 import { Canvas, Group, Line, vec } from "react-native-skia";
+
 import { AppText } from "@/components/AppText";
 import { palette } from "@/theme";
+
 import { tickLabel, ticks } from "./geometry";
 
 /** Space for the y labels on the left and the x labels underneath. */

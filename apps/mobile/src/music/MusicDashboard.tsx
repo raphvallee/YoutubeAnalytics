@@ -1,13 +1,12 @@
-import { compareTrendLabel } from "@musalytics/core/lib/chartLabels";
+import { autoBucket } from "@musalytics/core/analytics/buckets";
 /**
  * The Music tab (docs/MOBILE.md §6.1), mirroring the web `MusicView`:
  * the same requests, the same cards in the same order, in the phone layout of
  * the mockups. Every number comes from the engine through `useAnalytics`;
  * this component only re-orders and filters the at-most-25 rows it is given.
  */
-
-import { autoBucket } from "@musalytics/core/analytics/buckets";
 import type { RequestFor } from "@musalytics/core/analytics/protocol";
+import { compareTrendLabel } from "@musalytics/core/lib/chartLabels";
 import { Stack, useRouter } from "expo-router";
 import {
 	useCallback,
@@ -17,6 +16,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
+
 import { StackedAreaChart } from "@/charts/StackedAreaChart";
 import { TrendLineChart } from "@/charts/TrendLineChart";
 import { AppText } from "@/components/AppText";
@@ -37,6 +37,7 @@ import { useFilterStore, useResolvedRange } from "@/state/filters";
 import { useSnapshotsStore } from "@/state/snapshots";
 import { colors, fonts, space } from "@/theme";
 import { uiIcons } from "@/theme/uiIcons";
+
 import {
 	ARTIST_SORT_LABELS,
 	type ArtistSort,

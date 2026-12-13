@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: widget rows and grid cells are positional (rank, week, weekday) and never reorder within one render.
+/* oxlint-disable react/no-array-index-key -- widget rows and grid cells are positional (rank, week, weekday) and never reorder within one render. */
 
 /**
  * Home-screen and Lock Screen widgets, iOS (docs/MOBILE.md §6.8): SwiftUI
@@ -27,6 +27,7 @@ import {
 	widgetURL,
 } from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
+
 import {
 	type CalendarWidgetData,
 	EMPTY_CALENDAR,

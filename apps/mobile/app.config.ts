@@ -6,6 +6,7 @@
  */
 
 import type { ConfigContext, ExpoConfig } from "expo/config";
+
 import { withBackupRules } from "./plugins/withBackupRules.ts";
 import { withShortcutIcons } from "./plugins/withShortcutIcons.ts";
 import { withWidgetUpdatePeriod } from "./plugins/withWidgetUpdatePeriod.ts";

@@ -26,6 +26,7 @@ import type {
 	ResultFor,
 } from "@musalytics/core/analytics/protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
 import type { AnalyticsClient } from "@/engine/analyticsClient";
 import { analytics } from "@/engine/client";
 import { tracePaint } from "@/engine/perf";

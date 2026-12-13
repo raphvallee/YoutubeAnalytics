@@ -14,7 +14,9 @@
 import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
 import { create } from "zustand";
+
 import { getPrefs } from "@/state/prefs";
+
 import { versionUrl } from "./config";
 import {
 	applyOutcome,

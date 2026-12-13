@@ -18,6 +18,7 @@ import {
 	View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { AppText } from "@/components/AppText";
 import { ListRow } from "@/components/ListRow";
 import { Menu } from "@/components/Menu";

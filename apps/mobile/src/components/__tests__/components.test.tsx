@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
+
 import { Card } from "../Card";
 import { EmptyState } from "../EmptyState";
 import { ListRow } from "../ListRow";

@@ -9,6 +9,7 @@
 
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+
 import type { Sha1Hex } from "../ports";
 import { encodeUtf8 } from "../text/utf8";
 

@@ -18,6 +18,7 @@ import {
 	runOnRuntimeAsync,
 	type WorkletRuntime,
 } from "react-native-worklets";
+
 import type { EngineCall } from "./worker/engineCore";
 import { ENGINE_SOURCE } from "./worker/engineSource.generated";
 
@@ -45,7 +46,7 @@ export function ensureRuntime(): WorkletRuntime {
 			// Indirect eval (global scope, where the bundle publishes). This is
 			// the one place the app evaluates code, and it is the app's own
 			// committed bundle, never anything fetched at runtime.
-			// biome-ignore lint/security/noGlobalEval: evaluates the engine bundle
+			// oxlint-disable-next-line no-eval -- evaluates the engine bundle
 			const indirectEval = eval;
 			indirectEval(source);
 		},

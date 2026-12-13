@@ -6,6 +6,7 @@
  */
 
 import type { ArtistOrigin } from "@musalytics/core/model/types";
+
 import type { SqlDb } from "./sql";
 
 export async function readOrigins(db: SqlDb): Promise<ArtistOrigin[]> {

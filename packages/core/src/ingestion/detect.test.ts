@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { sha1HexNoble } from "../hash/sha1";
 import {
 	classifyTakeoutText,

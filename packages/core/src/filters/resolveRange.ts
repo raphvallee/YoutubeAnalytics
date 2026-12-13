@@ -6,6 +6,7 @@
  */
 
 import { endOfYear, startOfYear, subDays } from "date-fns";
+
 import type { Range } from "../analytics/queries";
 
 export type PresetKey = "all" | "week" | "month" | "year" | "custom";

@@ -8,9 +8,11 @@ import { memo, useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { useDerivedValue } from "react-native-reanimated";
 import { Rect, RoundedRect } from "react-native-skia";
+
 import { formatCount } from "@/music/format";
 import { palette } from "@/theme";
 import type { BarDatum } from "@/videos/format";
+
 import { ChartTooltip } from "./ChartTooltip";
 import { niceMax } from "./geometry";
 import { PLOT_LEFT, PlotFrame, plotSize, usePlotWidth } from "./PlotFrame";

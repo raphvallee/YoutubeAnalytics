@@ -1,5 +1,6 @@
 import { buildCalendar } from "@musalytics/core/analytics/heatmap";
 import type { StreamRecord } from "@musalytics/core/model/types";
+
 import {
 	CELL,
 	cellAt,
@@ -10,6 +11,7 @@ import {
 	MONTH_GAP,
 	monthColumns,
 } from "@/charts/calendarLayout";
+
 import {
 	calendarSummary,
 	dayTip,

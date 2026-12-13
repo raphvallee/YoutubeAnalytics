@@ -1,4 +1,5 @@
 import { Text, type TextProps } from "react-native";
+
 import { colors, type as typeScale } from "@/theme";
 
 /**

@@ -4,7 +4,9 @@ import {
 } from "@musalytics/core/model/types";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+
 import { memoryDb, memoryFiles } from "@/test/memoryDb";
+
 import { scrubRestoredLibrary, writeBackupCopy } from "../backup";
 import {
 	clearDataset,
@@ -383,9 +385,7 @@ describe("device backup copy", () => {
 			const path = join(dir, "it's.db");
 			await writeBackupCopy(db, path);
 			const { DatabaseSync } = require("node:sqlite") as {
-				DatabaseSync: new (
-					p: string,
-				) => {
+				DatabaseSync: new (p: string) => {
 					prepare(sql: string): { get(): unknown };
 					close(): void;
 				};
