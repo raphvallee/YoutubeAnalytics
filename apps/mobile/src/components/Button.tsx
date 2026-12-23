@@ -13,6 +13,7 @@ export type ButtonProps = {
 	grow?: boolean;
 	disabled?: boolean;
 	testID?: string;
+	/** Defaults to `label`: iOS would also read the icon's symbol name. */
 	accessibilityLabel?: string;
 };
 
@@ -25,7 +26,7 @@ export function Button({
 	grow = false,
 	disabled = false,
 	testID,
-	accessibilityLabel,
+	accessibilityLabel = label,
 }: ButtonProps) {
 	const primary = variant === "primary";
 	return (
