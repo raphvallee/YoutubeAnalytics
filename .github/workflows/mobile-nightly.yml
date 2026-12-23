@@ -2,10 +2,15 @@ name: Mobile nightly (iOS)
 
 # iOS Maestro smoke on a macOS runner (docs/MOBILE.md §8). Nightly rather than
 # per PR: macOS minutes are expensive and iOS is not developed day to day
-# (§0.9). Untested stub until a Mac or a first scheduled run validates it: the
-# import flows drive the Android picker (DocumentsUI), so only the flows that
-# do not open a picker run here. A night whose mobile inputs already passed
-# an earlier night skips the macOS job; a manual dispatch always runs it.
+# (§0.9). The import flows drive the Android picker (DocumentsUI), so only the
+# flows that do not open a picker run here.
+#
+# A night with no mobile change since the last verdict skips the macOS job. A
+# verdict is a pass, or a failure of the app build or of the Maestro flows:
+# the same inputs would fail again, so a break is reported once, not every
+# night. Anything else (no macOS runner available, a failed download, a
+# Simulator that does not boot) says nothing about the app and is retried the
+# next night. A manual dispatch always runs.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -22,7 +27,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       inputs: ${{ steps.inputs.outputs.hash }}
-      passed: ${{ steps.passed.outputs.cache-hit == 'true' }}
+      tested: ${{ steps.passed.outputs.cache-hit == 'true' || steps.failed.outputs.cache-hit == 'true' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -39,12 +44,30 @@ jobs:
           key: mobile-nightly-ios-${{ steps.inputs.outputs.hash }}
           lookup-only: true
 
+      - name: Look for a failing night on the same inputs
+        id: failed
+        if: github.event_name == 'schedule' && steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: .ci-marker
+          key: mobile-nightly-ios-failed-${{ steps.inputs.outputs.hash }}
+          lookup-only: true
+
+      # The skipped run is green: say that the app is still broken.
+      - name: Warn that the last verdict was a failure
+        if: steps.failed.outputs.cache-hit == 'true'
+        run: echo "::warning::Skipped, no mobile change since a nightly that failed. Run this workflow manually to retry."
+
   ios-e2e:
     name: iOS Simulator release build + Maestro
     needs: plan
-    if: needs.plan.outputs.passed != 'true'
+    if: needs.plan.outputs.tested != 'true'
     runs-on: macos-latest
     timeout-minutes: 90
+    outputs:
+      # Unset when no runner picked the job up.
+      build: ${{ steps.build.outcome }}
+      flows: ${{ steps.flows.outcome }}
     env:
       MAESTRO_VERSION: "2.13.0"
     defaults:
@@ -67,6 +90,7 @@ jobs:
       # Release embeds the JS bundle, so no Metro. No signing for a Simulator
       # build, so no Apple account.
       - name: Build for iOS Simulator (Release)
+        id: build
         working-directory: apps/mobile/ios
         run: |
           set -o pipefail
@@ -82,10 +106,14 @@ jobs:
 
       - name: Boot a Simulator and install the app
         run: |
-          device_type=$(xcrun simctl list devicetypes -j \
-            | jq -r '[.devicetypes[] | select(.name | startswith("iPhone"))] | last | .identifier')
-          runtime=$(xcrun simctl list runtimes -j \
-            | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | last | .identifier')
+          # The newest iOS runtime, and an iPhone that runtime supports: the
+          # full device type list also has models too old for it.
+          read -r runtime device_type < <(xcrun simctl list runtimes -j | jq -r '
+            [.runtimes[] | select(.platform == "iOS" and .isAvailable)]
+            | max_by(.version | split(".") | map(tonumber))
+            | [.identifier, ([.supportedDeviceTypes[] | select(.productFamily == "iPhone")] | first | .identifier)]
+            | join(" ")')
+          echo "$device_type on $runtime"
           udid=$(xcrun simctl create ci "$device_type" "$runtime")
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
@@ -98,6 +126,7 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Run Maestro flows
+        id: flows
         run: |
           maestro --device "$SIM_UDID" test \
             maestro/flows/01-empty-state.yaml \
@@ -114,9 +143,12 @@ jobs:
           retention-days: 7
 
   record:
-    name: Record the passing inputs
+    name: Record the verdict
     needs: [plan, ios-e2e]
-    if: needs.ios-e2e.result == 'success'
+    if: >-
+      !cancelled() &&
+      (needs.ios-e2e.result == 'success' ||
+      needs.ios-e2e.outputs.build == 'failure' || needs.ios-e2e.outputs.flows == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -126,4 +158,4 @@ jobs:
       - uses: actions/cache/save@v6
         with:
           path: .ci-marker
-          key: mobile-nightly-ios-${{ needs.plan.outputs.inputs }}
+          key: mobile-nightly-ios-${{ needs.ios-e2e.result != 'success' && 'failed-' || '' }}${{ needs.plan.outputs.inputs }}
