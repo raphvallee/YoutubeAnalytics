@@ -19,7 +19,7 @@
 		"lint": "oxlint",
 		"check": "oxfmt --check && oxlint && bun scripts/check-single-react.ts",
 		"format": "oxfmt",
-		"lint:fix": "oxlint --fix",
+		"lint:fix": "oxlint --fix --no-error-on-unmatched-pattern",
 		"check:react": "bun scripts/check-single-react.ts",
 		"prepare": "husky"
 	},
@@ -31,7 +31,7 @@
 	},
 	"lint-staged": {
 		"*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}": [
-			"oxlint --fix",
+			"oxlint --fix --no-error-on-unmatched-pattern",
 			"oxfmt --no-error-on-unmatched-pattern"
 		],
 		"!(*.{js,jsx,ts,tsx,mjs,cjs,mts,cts})": "oxfmt --no-error-on-unmatched-pattern"
