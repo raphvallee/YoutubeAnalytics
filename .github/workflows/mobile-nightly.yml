@@ -11,6 +11,9 @@ name: Mobile nightly (iOS)
 # night. Anything else (no macOS runner available, a failed download, a
 # Simulator that does not boot) says nothing about the app and is retried the
 # next night. A manual dispatch always runs.
+#
+# With no macOS runner available, `runner-watch` cancels the run, so it shows as
+# cancelled (grey) rather than failed (red): red means the app or the job broke.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -57,6 +60,53 @@ jobs:
       - name: Warn that the last verdict was a failure
         if: steps.failed.outputs.cache-hit == 'true'
         run: echo "::warning::Skipped, no mobile change since a nightly that failed. Run this workflow manually to retry."
+
+  # GitHub fails a job that no runner picked up after 15 minutes, and nothing in
+  # the job itself can change that. So cancel the run just before.
+  runner-watch:
+    name: Wait for a macOS runner
+    needs: plan
+    if: needs.plan.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the run if no runner picks up the iOS job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The `name` of the ios-e2e job.
+          JOB_NAME: iOS Simulator release build + Maestro
+          # 14 min 30 s, counted from when the iOS job was queued: this job
+          # starts a little later, and the margin is too thin to ignore that.
+          WAIT_SECONDS: "870"
+        run: |
+          # A failed lookup counts as still queued: this job must not turn the
+          # run red by itself.
+          job_field() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+              --jq ".jobs[] | select(.name == env.JOB_NAME) | $1" || true
+          }
+          queued_at=$(job_field '.created_at | fromdate')
+          [[ $queued_at =~ ^[0-9]+$ ]] || queued_at=$(date +%s)
+          deadline=$((queued_at + WAIT_SECONDS))
+          while left=$((deadline - $(date +%s))); [ "$left" -gt 0 ]; do
+            status=$(job_field .status)
+            case $status in
+              in_progress | completed) echo "iOS job: $status"; exit 0 ;;
+            esac
+            sleep $((left < 20 ? left : 20))
+          done
+          # Only cancel on a definite answer, never a job that may be running.
+          status=$(job_field .status)
+          if [ "$status" != queued ]; then
+            echo "iOS job: ${status:-unknown}, not cancelling"
+            exit 0
+          fi
+          echo "::warning::No macOS runner available, run cancelled. The next night retries."
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" || true
+          # Stay alive until the cancellation lands.
+          sleep 60
 
   ios-e2e:
     name: iOS Simulator release build + Maestro
